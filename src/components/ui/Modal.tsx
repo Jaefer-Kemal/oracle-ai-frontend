@@ -30,7 +30,7 @@ export default function Modal({ isOpen, onClose, title, children, footer }: Moda
       />
       
       {/* Content */}
-      <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl w-full max-w-lg shadow-2xl relative z-10 animate-in zoom-in-95 duration-200">
+      <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl w-full max-w-lg shadow-sm relative z-10 animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between p-6 border-b border-outline-variant/10">
           <h3 className="text-xl font-bold text-on-surface">{title}</h3>
           <button 

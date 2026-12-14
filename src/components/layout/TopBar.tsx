@@ -4,17 +4,17 @@ import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  getAvatar, setAvatar, AVATARS,
+  getInitials, isReadOnly,
   getNotifications, markAllRead, addNotification, Notification,
-  clearToken, getUsername, isLoggedIn,
+  clearToken, getUsername, isLoggedIn, API_BASE,
 } from "@/lib/auth";
 
 export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mounted, setMounted] = React.useState(false);
-  const [theme, setTheme] = React.useState<"light" | "dark">("dark");
-  const [avatar, setAvatarState] = React.useState(AVATARS[0]);
+  const [theme, setTheme] = React.useState<"light" | "dark">("light");
+  const [readOnly, setReadOnly] = React.useState(false);
   const [username, setUsernameState] = React.useState<string | null>(null);
   const [showProfile, setShowProfile] = React.useState(false);
   const [showNotifications, setShowNotifications] = React.useState(false);
@@ -28,10 +28,8 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
     if (saved) {
       setTheme(saved);
       document.documentElement.classList.toggle("dark", saved === "dark");
-    } else {
-      document.documentElement.classList.add("dark");
     }
-    setAvatarState(getAvatar());
+    setReadOnly(isReadOnly());
     setUsernameState(getUsername());
     setNotifications(getNotifications());
 
@@ -51,15 +49,11 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
     document.documentElement.classList.toggle("dark", next === "dark");
   };
 
-  const handleAvatarSelect = (a: string) => {
-    setAvatar(a);
-    setAvatarState(a);
-  };
-
   const handleLogout = () => {
+    const wasDemo = readOnly;
+    fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     clearToken();
-    document.cookie = "oracle_token=; path=/; max-age=0";
-    router.replace("/login");
+    router.replace(wasDemo ? "/" : "/login");
   };
 
   const openNotifications = () => {
@@ -74,8 +68,8 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const navItems = [
-    { label: "Knowledge", href: "/admin/chat", active: pathname.includes("/admin/chat") || pathname === "/chat" },
-    { label: "Console", href: "/admin", active: pathname === "/admin" || pathname.startsWith("/admin?") },
+    { label: "Test chat", href: "/admin/chat", active: pathname.includes("/admin/chat") || pathname === "/chat" },
+    { label: "Dashboard", href: "/admin", active: pathname === "/admin" || pathname.startsWith("/admin?") },
     { label: "Docs", href: "/admin/docs", active: pathname.includes("/admin/docs") },
     { label: "Help", href: "/admin/help", active: pathname.includes("/admin/help") },
   ];
@@ -100,7 +94,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
         
         <Link 
           href={loggedIn ? "/admin" : "/"} 
-          className={`text-xl font-black nav-text tracking-tighter hover:text-primary transition-colors flex items-center gap-2 shrink-0 ${noSidebar ? "" : "lg:hidden"}`}
+          className={`text-xl font-bold nav-text tracking-tight hover:text-primary transition-colors flex items-center gap-2 shrink-0 ${noSidebar ? "" : "lg:hidden"}`}
         >
           Oracle AI
         </Link>
@@ -127,7 +121,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
         <Link
           href="/"
           title="Return to Homepage"
-          className="p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon active:scale-95 material-symbols-outlined"
+          className="p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon material-symbols-outlined"
         >
           home
         </Link>
@@ -135,7 +129,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
         <button
           onClick={toggleTheme}
           title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          className="p-2.5 bg-surface-container-high/60 hover:bg-primary/10 border shell-border transition-all rounded-xl text-primary active:scale-95 material-symbols-outlined"
+          className="p-2.5 bg-surface-container-high/60 hover:bg-primary/10 border shell-border transition-all rounded-xl text-primary material-symbols-outlined"
         >
           {theme === "dark" ? "light_mode" : "dark_mode"}
         </button>
@@ -146,7 +140,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
             <div ref={notifRef} className="relative">
               <button
                 onClick={openNotifications}
-                className="relative p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon active:scale-95 material-symbols-outlined"
+                className="relative p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon material-symbols-outlined"
               >
                 notifications
                 {unreadCount > 0 && (
@@ -155,10 +149,10 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 top-12 w-80 bg-surface-container-low border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                <div className="absolute right-0 top-12 w-80 bg-surface-container-low border border-outline-variant/20 rounded-2xl shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50">
                   <div className="px-4 py-3 border-b border-outline-variant/10 flex items-center justify-between">
-                    <p className="text-sm font-black text-on-surface">Notifications</p>
-                    <button onClick={() => { markAllRead(); setNotifications(getNotifications().map(n => ({...n, read: true}))); }} className="text-[10px] text-primary font-bold hover:underline">Mark all read</button>
+                    <p className="text-sm font-bold text-on-surface">Notifications</p>
+                    <button onClick={() => { markAllRead(); setNotifications(getNotifications().map(n => ({...n, read: true}))); }} className="text-xs text-primary font-bold hover:underline">Mark all read</button>
                   </div>
                   <div className="max-h-80 overflow-y-auto oracle-scroll divide-y divide-outline-variant/10">
                     {notifications.length === 0 ? (
@@ -173,7 +167,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
                         </span>
                         <div>
                           <p className="text-xs text-on-surface leading-relaxed">{n.message}</p>
-                          <p className="text-[10px] text-on-surface-variant/40 mt-0.5">{new Date(n.time).toLocaleTimeString()}</p>
+                          <p className="text-xs text-on-surface-variant/40 mt-0.5">{new Date(n.time).toLocaleTimeString()}</p>
                         </div>
                       </div>
                     ))}
@@ -186,34 +180,17 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
             <div ref={profileRef} className="relative">
               <button
                 onClick={() => { setShowProfile(!showProfile); setShowNotifications(false); }}
-                className="w-9 h-9 rounded-xl border shell-border bg-surface-container-high flex items-center justify-center text-lg hover:ring-2 hover:ring-primary/30 transition-all active:scale-95"
+                aria-label="Account menu"
+                className="w-9 h-9 rounded-full border shell-border bg-surface-container-high flex items-center justify-center text-sm font-semibold hover:ring-2 hover:ring-primary/30 transition-colors"
               >
-                {avatar}
+                {getInitials(username)}
               </button>
 
               {showProfile && (
-                <div className="absolute right-0 top-12 w-64 bg-surface-container-low border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                <div className="absolute right-0 top-12 w-64 bg-surface-container-low border border-outline-variant/20 rounded-2xl shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50">
                   <div className="px-5 py-4 border-b border-outline-variant/10">
-                    <p className="font-black text-sm text-on-surface">{username || "Admin"}</p>
-                    <p className="text-[10px] text-on-surface-variant/50">Oracle Administrator</p>
-                  </div>
-
-                  {/* Avatar selector */}
-                  <div className="px-5 py-3 border-b border-outline-variant/10">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/50 mb-2">Select Avatar</p>
-                    <div className="flex gap-2">
-                      {AVATARS.map((a) => (
-                        <button
-                          key={a}
-                          onClick={() => handleAvatarSelect(a)}
-                          className={`w-9 h-9 rounded-xl text-lg flex items-center justify-center transition-all ${
-                            avatar === a ? "ring-2 ring-primary bg-primary/10" : "hover:bg-surface-container hover:scale-110"
-                          }`}
-                        >
-                          {a}
-                        </button>
-                      ))}
-                    </div>
+                    <p className="font-bold text-sm text-on-surface">{username || "Admin"}</p>
+                    <p className="text-xs text-on-surface-variant">{readOnly ? "Read-only demo" : "Administrator"}</p>
                   </div>
 
                   <div className="p-2">
@@ -223,14 +200,14 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
                       className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container text-on-surface transition-all text-sm"
                     >
                       <span className="material-symbols-outlined text-on-surface-variant text-sm">settings</span>
-                      System Parameters
+                      Settings
                     </Link>
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-error/10 text-error transition-all text-sm"
                     >
                       <span className="material-symbols-outlined text-sm">logout</span>
-                      Sign Out
+                      {readOnly ? "Leave the demo" : "Sign out"}
                     </button>
                   </div>
                 </div>

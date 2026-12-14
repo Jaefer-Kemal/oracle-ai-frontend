@@ -81,8 +81,8 @@ const FAQ = [
         a: "The system uses a strict Context-Only constraint. Your configured fallback message is injected directly into the AI prompt. If no relevant context is found, the AI is commanded to output only that text — nothing more.",
       },
       {
-        q: "Which Grok reasoning mode should I use?",
-        a: "Use 'Fast' for quick, routine queries to save latency. Use 'Expert' (Grok-4) for complex, multi-layered reasoning. 'Thinking' mode is best for highly cognitive tasks requiring deep internal Monologue processing. 'Auto' balances these based on query length and history.",
+        q: "Which model writes the answers?",
+        a: "Google's Gemma 3 (27B) through the official Gemini API. If Google is unavailable, a free OpenRouter model answers instead. Cohere handles search. The models are set on the server with GOOGLE_MODEL and OPENROUTER_MODEL.",
       },
     ],
   },
@@ -116,7 +116,7 @@ const FAQ = [
     items: [
       {
         q: "The backend returned 'Error: No response from generation engine.'",
-        a: "This typically indicates a TLS or network issue with the Grok API. The system will automatically serve your configured Fallback Message. Check your GROK_API_KEY environment variable and network connectivity.",
+        a: "Both answer providers failed, usually because the Google free quota is used up or a key is missing. Check GOOGLE_API_KEY (and OPENROUTER_API_KEY as backup) on the server, then try again.",
       },
       {
         q: "Uploading a file returns an error. What should I check?",
@@ -179,11 +179,11 @@ export default function HelpPage() {
                 <span className="material-symbols-outlined text-primary text-2xl">help_outline</span>
               </div>
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/60">Oracle Enterprise RAG</p>
+                <p className="text-xs font-bold text-on-surface-variant/60">Oracle Enterprise RAG</p>
                 <p className="text-xs font-mono text-primary">Help & Support</p>
               </div>
             </div>
-            <h1 className="text-5xl font-black text-on-surface tracking-tighter leading-[1.05]">
+            <h1 className="text-5xl font-bold text-on-surface tracking-tight leading-[1.05]">
               How can we<br />help you?
             </h1>
             <p className="text-lg text-on-surface-variant leading-relaxed max-w-xl">
@@ -218,7 +218,7 @@ export default function HelpPage() {
                 <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
                   <span className="material-symbols-outlined text-primary text-lg">bolt</span>
                 </div>
-                <h2 className="text-2xl font-black text-on-surface tracking-tight">Quick Navigation</h2>
+                <h2 className="text-2xl font-bold text-on-surface tracking-tight">Quick Navigation</h2>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {QUICK_LINKS.map((link) => (
@@ -243,7 +243,7 @@ export default function HelpPage() {
                 <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
                   <span className="material-symbols-outlined text-primary text-lg">quiz</span>
                 </div>
-                <h2 className="text-2xl font-black text-on-surface tracking-tight">Frequently Asked Questions</h2>
+                <h2 className="text-2xl font-bold text-on-surface tracking-tight">Frequently Asked Questions</h2>
               </div>
             )}
 
@@ -262,7 +262,7 @@ export default function HelpPage() {
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${COLOR_MAP[cat.color]}`}>
                     <span className="material-symbols-outlined text-base">{cat.icon}</span>
                   </div>
-                  <h3 className="text-sm font-black text-on-surface uppercase tracking-[0.15em]">{cat.category}</h3>
+                  <h3 className="text-sm font-bold text-on-surface">{cat.category}</h3>
                 </div>
                 <div className="space-y-2">
                   {cat.items.map((item, idx) => {
@@ -271,7 +271,7 @@ export default function HelpPage() {
                     return (
                       <div
                         key={key}
-                        className={`bg-surface-container-low border rounded-2xl overflow-hidden transition-all ${isOpen ? "border-primary/30 shadow-sm shadow-primary/5" : "border-outline-variant/10 hover:border-outline-variant/30"}`}
+                        className={`bg-surface-container-low border rounded-2xl overflow-hidden transition-all ${isOpen ? "border-primary/30 shadow-sm" : "border-outline-variant/10 hover:border-outline-variant/30"}`}
                       >
                         <button
                           onClick={() => setOpenFaq(isOpen ? null : key)}
@@ -299,13 +299,13 @@ export default function HelpPage() {
 
           {/* Support escalation */}
           {!search && (
-            <section className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-8 md:p-10 space-y-6">
+            <section className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-8 md:p-10 space-y-6">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center border border-primary/20 shrink-0">
                   <span className="material-symbols-outlined text-primary text-2xl">support_agent</span>
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-on-surface">Still need help?</h3>
+                  <h3 className="text-xl font-bold text-on-surface">Still need help?</h3>
                   <p className="text-sm text-on-surface-variant mt-1 leading-relaxed">
                     If your issue is not covered above, review the full technical documentation or check the backend logs for detailed error information.
                   </p>

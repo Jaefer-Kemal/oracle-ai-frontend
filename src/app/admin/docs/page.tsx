@@ -5,11 +5,11 @@ import Link from "next/link";
 import Sidebar from "@/components/layout/Sidebar";
 import TopBar from "@/components/layout/TopBar";
 
-const VERSION = "2.4.0";
+const VERSION = "4.0.0";
 
 const STACK = [
-  { label: "Embedding", value: "Cohere embed-english-v3.0", icon: "hub" },
-  { label: "Generation", value: "Switchable Grok-3/4", icon: "auto_awesome" },
+  { label: "Search", value: "Cohere embed-v4.0 + rerank-v3.5", icon: "hub" },
+  { label: "Answers", value: "Google Gemma 3 27B (OpenRouter backup)", icon: "auto_awesome" },
   { label: "Vector Store", value: "PGVector (Neon)", icon: "storage" },
   { label: "Database", value: "PostgreSQL + SQLAlchemy", icon: "database" },
   { label: "API Layer", value: "FastAPI + Uvicorn", icon: "api" },
@@ -70,11 +70,11 @@ export default function DocsPage() {
         <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-outline-variant/10 bg-surface-container-lowest oracle-scroll overflow-y-auto py-8 px-3 gap-1">
           {/* Brand */}
           <div className="px-3 mb-6">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/50 mb-1">Oracle RAG</p>
+            <p className="text-xs font-bold text-on-surface-variant/50 mb-1">Oracle RAG</p>
             <p className="text-xs font-mono text-primary">Documentation · v{VERSION}</p>
           </div>
 
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 px-3 mb-2">Contents</p>
+          <p className="text-xs font-bold text-on-surface-variant/40 px-3 mb-2">Contents</p>
 
           {NAV_ITEMS.map((item) => {
             const isActive = activeId === item.id;
@@ -117,18 +117,18 @@ export default function DocsPage() {
                   <span className="material-symbols-outlined text-primary text-2xl">menu_book</span>
                 </div>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/60">Oracle Enterprise RAG</p>
+                  <p className="text-xs font-bold text-on-surface-variant/60">Oracle Enterprise RAG</p>
                   <p className="text-xs font-mono text-primary">v{VERSION}</p>
                 </div>
               </div>
-              <h1 className="text-5xl font-black text-on-surface tracking-tighter leading-[1.05]">
+              <h1 className="text-5xl font-bold text-on-surface tracking-tight leading-[1.05]">
                 System<br />Documentation
               </h1>
               <p className="text-lg text-on-surface-variant leading-relaxed max-w-xl">
                 A complete technical reference for the Oracle RAG platform — covering ingestion pipelines, semantic retrieval, admin governance, and API integration.
               </p>
               <div className="flex gap-3 flex-wrap">
-                <Link href="/chat" className="flex items-center gap-2 bg-primary text-white dark:text-zinc-950 px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-all active:scale-95">
+                <Link href="/chat" className="flex items-center gap-2 bg-primary text-white dark:text-zinc-950 px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-all">
                   <span className="material-symbols-outlined text-sm">chat</span>Open Knowledge Base
                 </Link>
                 <Link href="/admin" className="flex items-center gap-2 bg-surface-container-high px-4 py-2.5 rounded-xl font-bold text-sm text-on-surface hover:bg-surface-container-highest transition-all">
@@ -144,7 +144,7 @@ export default function DocsPage() {
                 Oracle is a production-grade <strong>Retrieval-Augmented Generation (RAG)</strong> platform designed for enterprise knowledge management. It allows administrators to ingest structured and unstructured documents, which are then vectorized and stored in a PostgreSQL pgvector database.
               </Prose>
               <Prose>
-                When a user submits a query, the system performs a cosine-similarity search over the vector store, retrieves the most relevant document chunks, and passes them as grounding context to the Grok-3 generation engine. The AI is strictly instructed to answer <em>only</em> from the provided context — preventing hallucinations and ensuring factual accuracy.
+                When a user submits a query, the system performs a cosine-similarity search over the vector store, retrieves the most relevant document chunks, and passes them to Google's Gemma 3 model, which is instructed to answer <em>only</em> from those passages and to say so when they don't contain the answer.
               </Prose>
               <InfoBox icon="shield" color="primary" title="Hallucination Prevention">
                 Oracle injects the system-configured <strong>Fallback Message</strong> directly into the AI prompt. If a query has no relevant context chunks above the similarity threshold, the AI is commanded to output only that fallback string — nothing from its internal training.
@@ -158,7 +158,7 @@ export default function DocsPage() {
                 {STACK.map((item) => (
                   <div key={item.label} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-5 hover:border-primary/20 hover:bg-surface-container transition-all group">
                     <span className="material-symbols-outlined text-primary text-2xl mb-3 block group-hover:scale-110 transition-transform">{item.icon}</span>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60 mb-1">{item.label}</p>
+                    <p className="text-xs font-bold text-on-surface-variant/60 mb-1">{item.label}</p>
                     <p className="text-sm font-bold text-on-surface">{item.value}</p>
                   </div>
                 ))}
@@ -180,7 +180,7 @@ export default function DocsPage() {
                   { n: "05", title: "Indexing", body: "Both the vector (float array) and raw text are stored in PostgreSQL with pgvector. Document metadata (filename, source type, created_at) is linked via foreign key." },
                 ].map((step) => (
                   <li key={step.n} className="flex gap-5 bg-surface-container-low border border-outline-variant/10 rounded-2xl p-6 list-none">
-                    <span className="text-2xl font-black text-primary/30 font-mono leading-none shrink-0">{step.n}</span>
+                    <span className="text-2xl font-bold text-primary/30 font-mono leading-none shrink-0">{step.n}</span>
                     <div>
                       <p className="font-bold text-on-surface mb-1">{step.title}</p>
                       <p className="text-sm text-on-surface-variant leading-relaxed">{step.body}</p>
@@ -199,8 +199,8 @@ export default function DocsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {[
                   { icon: "hub", title: "Embed Query", body: "The query is embedded using the same Cohere model as the documents, ensuring vectors exist in the same semantic space." },
-                  { icon: "manage_search", title: "Vector Search", body: "Cosine similarity is computed against all indexed chunks. Only chunks exceeding the configured Similarity Threshold are passed as context." },
-                  { icon: "auto_awesome", title: "Generate Answer", body: "Grok-3 receives the retrieved chunks as grounding context and generates a concise (100–200 word) professional answer." },
+                  { icon: "manage_search", title: "Vector Search", body: "Postgres returns the 12 closest passages by cosine distance; Cohere reranks them and keeps up to four. Passages beyond the match strictness setting are dropped." },
+                  { icon: "auto_awesome", title: "Generate Answer", body: "Gemma 3 receives the best-matching passages and writes a short answer in the visitor's language, plus up to three follow-up questions." },
                 ].map((item) => (
                   <div key={item.title} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-6 space-y-3">
                     <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -275,17 +275,16 @@ export default function DocsPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-surface-container-high/60">
                     <tr>
-                      <th className="px-5 py-3 text-left text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Parameter</th>
-                      <th className="px-5 py-3 text-left text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Default</th>
-                      <th className="px-5 py-3 text-left text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Description</th>
+                      <th className="px-5 py-3 text-left text-xs font-bold text-on-surface-variant/60">Parameter</th>
+                      <th className="px-5 py-3 text-left text-xs font-bold text-on-surface-variant/60">Default</th>
+                      <th className="px-5 py-3 text-left text-xs font-bold text-on-surface-variant/60">Description</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/10">
                     {[
                       { key: "greeting_message", default: "Hello! How can I help?", desc: "AI persona greeting shown on first load." },
                       { key: "fallback_message", default: "I don't have information on that.", desc: "Returned verbatim when no relevant context is found. Injected directly into the AI prompt." },
-                      { key: "similarity_threshold", default: "0.35", desc: "Cosine similarity cutoff. Chunks below this score are discarded before generation." },
-                      { key: "grok_model", default: "grok-3-auto", desc: "The cognitive engine used for reasoning. Options: grok-3-auto, grok-3-fast, grok-4, grok-4-mini-thinking-tahoe." },
+                      { key: "similarity_threshold", default: "0.75", desc: "Cosine distance cutoff (0 = identical, 1 = unrelated). Passages further than this are ignored." },
                     ].map((row) => (
                       <tr key={row.key} className="bg-surface-container-lowest hover:bg-surface-container transition-colors">
                         <td className="px-5 py-4 font-mono text-xs text-primary font-bold">{row.key}</td>
@@ -306,18 +305,19 @@ export default function DocsPage() {
               </Prose>
               <div className="space-y-4">
                 {[
-                  { method: "POST", path: "/query", desc: "Submit a user query. Returns the AI-generated answer, session ID, sources, and latency.", body: '{\n  "input": "string",\n  "session_id": "uuid?",\n  "is_internal": true\n}' },
+                  { method: "POST", path: "/query", desc: "Submit a user query. Returns the AI-generated answer, session ID, sources, and latency.", body: '{\n "input": "string",\n "session_id": "uuid?",\n "is_internal": true\n}' },
                   { method: "GET", path: "/sessions", desc: "List all sessions. Use ?internal_only=true to filter admin workspace sessions.", body: null },
                   { method: "GET", path: "/sessions/{id}", desc: "Get full interaction history (query, answer, context_used) for a session.", body: null },
-                  { method: "POST", path: "/ingest/file", desc: "Upload a PDF, DOCX, or TXT file for ingestion into the vector store.", body: "multipart/form-data" },
-                  { method: "POST", path: "/ingest/manual", desc: "Manually ingest a Q&A fact pair.", body: '{\n  "title": "string",\n  "question": "string",\n  "answer": "string"\n}' },
+                  { method: "POST", path: "/ingest", desc: "Upload a PDF, DOCX, TXT or MD file (up to 10 MB). Admin only.", body: "multipart/form-data" },
+                  { method: "POST", path: "/ingest/manual", desc: "Manually ingest a Q&A fact pair.", body: '{\n "title": "string",\n "question": "string",\n "answer": "string"\n}' },
                   { method: "GET", path: "/admin/config", desc: "Retrieve all system configuration key-value pairs.", body: null },
-                  { method: "POST", path: "/admin/config", desc: "Update one or more system config parameters.", body: '{\n  "key": "value"\n}' },
-                  { method: "POST", path: "/auth/change-password", desc: "Securely update the administrator password. Requires current_password verification.", body: '{\n  "current_password": "string",\n  "new_password": "string"\n}' },
+                  { method: "POST", path: "/admin/config", desc: "Update one or more system config parameters.", body: '{\n "key": "value"\n}' },
+                  { method: "POST", path: "/auth/demo", desc: "Get a one-hour read-only token for the public dashboard demo.", body: null },
+                  { method: "POST", path: "/auth/change-password", desc: "Securely update the administrator password. Requires current_password verification.", body: '{\n "current_password": "string",\n "new_password": "string"\n}' },
                 ].map((ep) => (
                   <div key={`${ep.method}-${ep.path}`} className="bg-surface-container-lowest border border-outline-variant/10 rounded-2xl overflow-hidden">
                     <div className="flex items-center gap-3 px-5 py-4 border-b border-outline-variant/10">
-                      <span className={`text-[10px] font-black px-2.5 py-1 rounded-lg font-mono ${ep.method === "POST" ? "bg-primary/10 text-primary" : "bg-secondary/10 text-secondary"}`}>{ep.method}</span>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-lg font-mono ${ep.method === "POST" ? "bg-primary/10 text-primary" : "bg-secondary/10 text-secondary"}`}>{ep.method}</span>
                       <code className="text-sm font-mono text-on-surface font-bold">{ep.path}</code>
                     </div>
                     <div className="px-5 py-4 space-y-3">
@@ -344,7 +344,7 @@ function SectionHead({ icon, title }: { icon: string; title: string }) {
       <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
         <span className="material-symbols-outlined text-primary text-lg">{icon}</span>
       </div>
-      <h2 className="text-2xl font-black text-on-surface tracking-tight">{title}</h2>
+      <h2 className="text-2xl font-bold text-on-surface tracking-tight">{title}</h2>
     </div>
   );
 }

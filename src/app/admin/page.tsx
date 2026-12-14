@@ -6,13 +6,23 @@ import Sidebar from "@/components/layout/Sidebar";
 import TopBar from "@/components/layout/TopBar";
 import Modal from "@/components/ui/Modal";
 import Skeleton from "@/components/ui/Skeleton";
-import { api } from "@/lib/api";
-import { isLoggedIn, addNotification, tryRefreshToken } from "@/lib/auth";
+import { api, READ_ONLY_MESSAGE } from "@/lib/api";
+import { isLoggedIn, addNotification, tryRefreshToken, isReadOnly, getToken, API_BASE } from "@/lib/auth";
+
+/** Message to show when an action fails. Read-only demo visitors get a clear explanation. */
+function failureText(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    return err.message === READ_ONLY_MESSAGE ? READ_ONLY_MESSAGE : err.message;
+  }
+  return fallback;
+}
 
 function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") || "overview";
+  const [readOnly, setReadOnly] = useState(false);
+  useEffect(() => setReadOnly(isReadOnly()), []);
 
   useEffect(() => {
     if (!isLoggedIn()) {
@@ -104,13 +114,6 @@ function DashboardContent() {
       setStats(sData);
       setConfig(cData);
       
-      // Populate AI and Identity states
-      setActiveProvider(cData.active_provider || "grok");
-      try {
-        setFallbackChain(JSON.parse(cData.fallback_chain || '["grok", "gemini"]'));
-      } catch { setFallbackChain(["grok", "gemini"]); }
-      
-      setDisplayName(cData.admin_display_name || "Administrator");
 
       // Populate suggestion inputs from saved config
       try {
@@ -125,23 +128,14 @@ function DashboardContent() {
   };
 
   // --- Consistently Managed AI & Identity States ---
-  const [activeProvider, setActiveProvider] = useState("grok");
-  const [fallbackChain, setFallbackChain] = useState(["grok", "gemini"]);
   const [aiSaving, setAiSaving] = useState(false);
 
-  const [displayName, setDisplayName] = useState("");
   const [currentPass, setCurrentPass] = useState("");
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
   const [identitySaving, setIdentitySaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const PROVIDERS = [
-    { id: "grok", name: "Grok", icon: "psychology", desc: "xAI - High reasoning & web access" },
-    { id: "gemini", name: "Gemini", icon: "smart_toy", desc: "Google - Official API (High Speed)" },
-    { id: "g4f", name: "G4F", icon: "cloud_done", desc: "Community - Free & high-redundancy fallback" }
-  ];
 
   const handleSaveAiConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,19 +145,16 @@ function DashboardContent() {
       const greeting = (form.querySelector("[name=greeting]") as HTMLTextAreaElement)?.value;
       const fallback = (form.querySelector("[name=fallback]") as HTMLTextAreaElement)?.value;
       const threshold = (form.querySelector("[name=threshold]") as HTMLInputElement)?.value;
-      const model = (form.querySelector("[name=grok_model]") as HTMLSelectElement)?.value;
 
       await api.updateConfig({
-        active_provider: activeProvider,
         greeting_message: greeting,
         fallback_message: fallback,
         similarity_threshold: threshold,
-        grok_model: model
       });
-      addNotification("AI configuration updated", "success");
+      addNotification("Assistant settings saved", "success");
       refreshData();
     } catch (err) {
-      addNotification("Failed to update AI config", "error");
+      addNotification(failureText(err, "The settings could not be saved."), "error");
     } finally {
       setAiSaving(false);
     }
@@ -175,26 +166,34 @@ function DashboardContent() {
     setSuccess(null);
     setIdentitySaving(true);
 
-    if (newPass && newPass !== confirmPass) {
-      setError("New passwords do not match");
+    if (!currentPass || !newPass) {
+      setError("Enter your current password and a new one.");
+      setIdentitySaving(false);
+      return;
+    }
+    if (newPass.length < 10) {
+      setError("The new password needs at least 10 characters.");
+      setIdentitySaving(false);
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setError("The new passwords don't match.");
       setIdentitySaving(false);
       return;
     }
 
     try {
-      const updates: any = { admin_display_name: displayName };
-      if (currentPass && newPass) {
-        updates.current_password = currentPass;
-        updates.new_password = newPass;
+      const res = await api.changePassword(currentPass, newPass);
+      if (res.status !== "success") {
+        setError(res.detail || "The password could not be changed.");
+        return;
       }
-      await api.updateConfig(updates);
-      setSuccess("Profile updated successfully");
+      setSuccess("Password changed.");
       setCurrentPass("");
       setNewPass("");
       setConfirmPass("");
-      refreshData();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Update failed");
+    } catch (err) {
+      setError(failureText(err, "The password could not be changed."));
     } finally {
       setIdentitySaving(false);
     }
@@ -280,6 +279,10 @@ function DashboardContent() {
 
   const handleFileUpload = async () => {
     if (!selectedFile) return;
+    if (readOnly) {
+      setIngestToast({ type: "error", message: READ_ONLY_MESSAGE });
+      return;
+    }
     setUploading(true);
     setUploadProgress(0);
     setIngestToast(null);
@@ -289,15 +292,17 @@ function DashboardContent() {
         const formData = new FormData();
         formData.append("file", selectedFile);
         formData.append("category", "General");
-        xhr.open("POST", (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000") + "/ingest");
-        const token = typeof window !== "undefined" ? localStorage.getItem("oracle_token") : null;
+        xhr.open("POST", `${API_BASE}/ingest`);
+        const token = getToken();
         if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
-          try { resolve(JSON.parse(xhr.responseText)); }
-          catch { resolve({ status: "success", message: "Upload complete." }); }
+          let body: any = {};
+          try { body = JSON.parse(xhr.responseText); } catch {}
+          if (xhr.status >= 400) reject(new Error(body.detail || "The upload failed."));
+          else resolve(body);
         };
         xhr.onerror = () => reject(new Error("Upload failed"));
         xhr.send(formData);
@@ -312,14 +317,15 @@ function DashboardContent() {
         addNotification(result.message, "success");
       } else {
         setIngestToast({ type: "success", message: result.message });
-        addNotification(`✓ ${result.message}`, "success");
+        addNotification(result.message, "success");
       }
       setSelectedFile(null);
       setUploadProgress(0);
       refreshData();
     } catch (e) {
-      setIngestToast({ type: "error", message: "Upload failed. Please check the file and try again." });
-      addNotification("Document upload failed", "warning");
+      const message = failureText(e, "The upload failed. Check the file and try again.");
+      setIngestToast({ type: "error", message });
+      addNotification(message, "warning");
     } finally {
       setUploading(false);
     }
@@ -328,17 +334,27 @@ function DashboardContent() {
   const handleManualIngest = async () => {
     if (!manualA) return;
     setIngestToast(null);
-    const res = await api.ingestManual(manualTitle || "Manual Knowledge", manualQ, manualA);
+    let res: any;
+    try {
+      res = await api.ingestManual(manualTitle || "Manual entry", manualQ || manualTitle || "Question", manualA);
+    } catch (e) {
+      setIngestToast({ type: "error", message: failureText(e, "The entry could not be added.") });
+      return;
+    }
+    if (res.detail) {
+      setIngestToast({ type: "error", message: typeof res.detail === "string" ? res.detail : "Some fields are missing." });
+      return;
+    }
     const status = res.status || "success";
     if (status === "skipped") {
       setIngestToast({ type: "skipped", message: res.message || "An identical entry already exists." });
-      addNotification("Duplicate entry — already in knowledge base", "warning");
+      addNotification("This entry is already in the knowledge base", "warning");
     } else if (status === "restored") {
       setIngestToast({ type: "restored", message: res.message || "Entry restored from trash." });
       addNotification("Entry restored from trash", "success");
     } else {
       setIngestToast({ type: "success", message: res.message || "Entry added successfully." });
-      addNotification(`Manual entry '${manualTitle || manualQ || "Knowledge"}' added`, "success");
+      addNotification(`Added '${manualTitle || manualQ || "entry"}'`, "success");
     }
     if (status !== "skipped") {
       setManualTitle("");
@@ -358,7 +374,7 @@ function DashboardContent() {
       await loadDocuments(repoPage, repoSearch, repoType);
       await refreshData();
     } catch (e) {
-      addNotification("Failed to archive document", "error");
+      addNotification(failureText(e, "The document could not be moved to the trash."), "error");
     } finally {
       setActionLoading(false);
     }
@@ -383,7 +399,7 @@ function DashboardContent() {
         setSelectedTrash(new Set());
       } else if (type === 'destroy-docs') {
         for (const id of ids) await api.permanentDelete(id as number);
-        addNotification(`${ids.length} documents permanently destroyed`, "warning");
+        addNotification(`${ids.length} documents deleted for good`, "warning");
         setSelectedTrash(new Set());
       }
       
@@ -394,7 +410,7 @@ function DashboardContent() {
       if (tab === "audit") await loadAuditSessions(auditPage, auditScope, auditSort);
       if (tab === "trash") await loadTrash(trashPage, trashFilter, trashType);
     } catch (e) {
-      addNotification("Bulk operation failed", "error");
+      addNotification(failureText(e, "That action could not be completed."), "error");
     } finally {
       setActionLoading(false);
     }
@@ -408,7 +424,7 @@ function DashboardContent() {
       setEditingKey(null);
       refreshData();
     } catch (e) {
-      alert("Failed to update config");
+      addNotification(failureText(e, "The setting could not be saved."), "error");
     }
   };
 
@@ -424,12 +440,12 @@ function DashboardContent() {
   });
 
   const titles: Record<string, string> = {
-    overview: "System Overview",
-    docs: "Knowledge Repository",
-    ingest: "Ingestion Center",
-    audit: "Audit Archive",
-    trash: "Trash & Archive",
-    config: "System Parameters"
+    overview: "Overview",
+    docs: "Documents",
+    ingest: "Add knowledge",
+    audit: "Conversations",
+    trash: "Trash",
+    config: "Settings"
   };
 
   return (
@@ -441,16 +457,21 @@ function DashboardContent() {
           
           <div className={`p-8 space-y-12 max-w-7xl mx-auto w-full pb-32 ${selectedSession ? 'hidden' : 'block animate-in fade-in duration-500'}`}>
             <div className="flex flex-col gap-1">
-              <h2 className="text-[2.25rem] leading-[1.1] font-black tracking-tighter text-on-surface">
+              <h2 className="text-[2.25rem] leading-[1.1] font-bold tracking-tight text-on-surface">
                  {titles[tab] || "Admin Console"}
               </h2>
-              <div className="flex items-center gap-2">
-                 <div className={`w-2 h-2 rounded-full ${loading ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
-                 <p className="text-on-surface-variant text-[10px] uppercase tracking-[0.2em] font-bold">
-                   {loading ? 'Analyzing Infrastructure' : 'Infrastructure Ready'}
-                 </p>
-              </div>
+              {loading && <p className="text-on-surface-variant text-sm" role="status">Loading…</p>}
             </div>
+
+            {readOnly && (
+              <div role="note" className="rounded-xl border border-outline-variant bg-primary-container text-on-primary-container px-5 py-4">
+                <p className="font-semibold">You&apos;re viewing a read-only demo</p>
+                <p className="mt-1">
+                  The documents and conversations belong to Example Trading PLC, a fictional company. You can open
+                  everything; uploads, deletions and settings changes are turned off.
+                </p>
+              </div>
+            )}
 
             {tab === "overview" && (
               <section className="space-y-10">
@@ -470,13 +491,13 @@ function DashboardContent() {
                     { label: "View Audit Log", icon: "history_edu", href: "/admin?tab=audit", color: "bg-secondary/10 text-secondary border-secondary/20", desc: "Review all interactions" },
                     { label: "System Parameters", icon: "settings_input_component", href: "/admin?tab=config", color: "bg-tertiary/10 text-tertiary border-tertiary/20", desc: "Configure thresholds & prompts" },
                   ].map((a) => (
-                    <a key={a.label} href={a.href} className={`flex items-center gap-4 p-5 rounded-2xl border ${a.color} hover:brightness-110 transition-all group`}>
+                    <a key={a.label} href={a.href} className={`flex items-center gap-4 p-5 rounded-2xl border ${a.color}hover:brightness-110 transition-all group`}>
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-current/10">
                         <span className="material-symbols-outlined">{a.icon}</span>
                       </div>
                       <div>
                         <p className="font-bold text-sm">{a.label}</p>
-                        <p className="text-[11px] opacity-60 mt-0.5">{a.desc}</p>
+                        <p className="text-xs opacity-60 mt-0.5">{a.desc}</p>
                       </div>
                     </a>
                   ))}
@@ -485,7 +506,7 @@ function DashboardContent() {
                 {/* Recent docs */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-black text-on-surface">Recent Knowledge Base Entries</h3>
+                    <h3 className="text-lg font-bold text-on-surface">Recent Knowledge Base Entries</h3>
                     <a href="/admin?tab=docs" className="text-xs text-primary font-bold hover:underline flex items-center gap-1">
                       View all <span className="material-symbols-outlined text-sm">arrow_forward</span>
                     </a>
@@ -511,7 +532,7 @@ function DashboardContent() {
                   <div className="flex items-center bg-surface-container rounded-xl p-1 gap-1">
                     {(["all", "file", "manual"] as const).map((t) => (
                       <button key={t} onClick={() => setRepoType(t)}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           repoType === t ? "bg-primary text-white dark:text-zinc-950 shadow" : "text-on-surface-variant hover:text-on-surface"
                         }`}>{t === "all" ? "All" : t === "file" ? "Files" : "Manual"}</button>
                     ))}
@@ -533,7 +554,7 @@ function DashboardContent() {
                       })}
                       className="flex items-center gap-1.5 px-4 py-2 bg-error/10 text-error text-xs font-bold rounded-xl hover:bg-error/20 transition-all border border-error/20"
                     >
-                      <span className="material-symbols-outlined text-sm">delete</span> Archive Selected
+                      <span className="material-symbols-outlined text-sm">delete</span> Move selected to trash
                     </button>
                     <button onClick={() => setSelectedDocs(new Set())} className="ml-auto text-xs text-on-surface-variant hover:text-on-surface">
                       Clear selection
@@ -542,9 +563,9 @@ function DashboardContent() {
                 )}
 
                 {/* Table */}
-                <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-xl overflow-hidden">
+                <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
                   <table className="w-full text-left">
-                    <thead className="bg-surface-container-high/50 text-on-surface-variant text-[10px] uppercase font-black tracking-widest">
+                    <thead className="bg-surface-container-high/50 text-on-surface-variant text-xs font-bold">
                       <tr>
                         <th className="px-4 py-4">
                           <input type="checkbox" className="rounded"
@@ -588,7 +609,7 @@ function DashboardContent() {
                           </td>
                           <td className="px-4 py-3.5 text-xs text-on-surface-variant">{doc.category}</td>
                           <td className="px-4 py-3.5">
-                            <span className={`text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-lg ${
+                            <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${
                               doc.source_type === "manual" ? "bg-secondary/10 text-secondary" : "bg-primary/10 text-primary"
                             }`}>{doc.source_type}</span>
                           </td>
@@ -639,14 +660,14 @@ function DashboardContent() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
                   {/* --- File Upload --- */}
-                  <div className="bg-surface-container-low rounded-3xl border border-outline-variant/10 shadow-xl overflow-hidden flex flex-col">
+                  <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden flex flex-col">
                     <div className="px-7 py-5 border-b border-outline-variant/10 flex items-center gap-3">
                       <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
                         <span className="material-symbols-outlined text-primary text-lg">upload_file</span>
                       </div>
                       <div>
-                        <h3 className="text-base font-black text-on-surface">Document Upload</h3>
-                        <p className="text-[11px] text-on-surface-variant/60">Bulk-ingest files into the knowledge base</p>
+                        <h3 className="text-base font-bold text-on-surface">Document Upload</h3>
+                        <p className="text-xs text-on-surface-variant/60">Upload files to the knowledge base</p>
                       </div>
                     </div>
 
@@ -684,9 +705,9 @@ function DashboardContent() {
 
                       {/* Accepted formats */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/40">Accepted:</span>
+                        <span className="text-xs font-bold text-on-surface-variant/40">Accepted:</span>
                         {['PDF', 'DOCX', 'TXT', 'MD'].map(f => (
-                          <span key={f} className="text-[10px] font-black bg-surface-container-high border border-outline-variant/20 rounded-lg px-2 py-0.5 text-on-surface-variant">{f}</span>
+                          <span key={f} className="text-xs font-bold bg-surface-container-high border border-outline-variant/20 rounded-lg px-2 py-0.5 text-on-surface-variant">{f}</span>
                         ))}
                       </div>
 
@@ -703,7 +724,7 @@ function DashboardContent() {
                         <button
                           onClick={handleFileUpload}
                           disabled={!selectedFile || uploading}
-                          className="flex-1 flex items-center justify-center gap-2 bg-primary text-white dark:text-zinc-950 py-3 rounded-xl font-bold text-sm hover:brightness-110 transition-all active:scale-95 disabled:opacity-40 disabled:grayscale shadow-lg shadow-primary/20"
+                          className="flex-1 flex items-center justify-center gap-2 bg-primary text-white dark:text-zinc-950 py-3 rounded-xl font-bold text-sm hover:brightness-110 transition-all disabled:opacity-40 disabled:grayscale shadow-lg"
                         >
                           {uploading ? (
                             <><span className="material-symbols-outlined text-sm animate-spin">refresh</span> Processing...</>
@@ -717,13 +738,13 @@ function DashboardContent() {
                       {uploading && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                           <div className="flex justify-between items-center">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/50">Embedding progress</span>
-                            <span className="text-[10px] font-mono text-primary">{uploadProgress}%</span>
+                            <span className="text-xs font-bold text-on-surface-variant/50">Embedding progress</span>
+                            <span className="text-xs font-mono text-primary">{uploadProgress}%</span>
                           </div>
                           <div className="h-1.5 bg-surface-container rounded-full overflow-hidden">
                             <div className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
                           </div>
-                          <p className="text-[10px] text-on-surface-variant/40">
+                          <p className="text-xs text-on-surface-variant/40">
                             {uploadProgress < 40 ? "Parsing & chunking document..." : uploadProgress < 80 ? "Generating embeddings..." : "Indexing vectors..."}
                           </p>
                         </div>
@@ -757,14 +778,14 @@ function DashboardContent() {
                   </div>
 
                   {/* --- Manual Knowledge Entry --- */}
-                  <div className="bg-surface-container-low rounded-3xl border border-outline-variant/10 shadow-xl overflow-hidden flex flex-col">
+                  <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden flex flex-col">
                     <div className="px-7 py-5 border-b border-outline-variant/10 flex items-center gap-3">
                       <div className="w-9 h-9 bg-secondary/10 rounded-xl flex items-center justify-center">
                         <span className="material-symbols-outlined text-secondary text-lg">edit_note</span>
                       </div>
                       <div>
-                        <h3 className="text-base font-black text-on-surface">Manual Knowledge Entry</h3>
-                        <p className="text-[11px] text-on-surface-variant/60">Directly teach Oracle a specific fact or Q&A pair</p>
+                        <h3 className="text-base font-bold text-on-surface">Manual Knowledge Entry</h3>
+                        <p className="text-xs text-on-surface-variant/60">Directly teach Oracle a specific fact or Q&A pair</p>
                       </div>
                     </div>
 
@@ -784,7 +805,7 @@ function DashboardContent() {
                       <div className="space-y-4">
                         {/* Entry Title */}
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Entry Title <span className="text-on-surface-variant/30 normal-case tracking-normal font-normal">(internal label)</span></label>
+                          <label className="text-xs font-bold text-on-surface-variant/60">Entry Title <span className="text-on-surface-variant/30 normal-case tracking-normal font-normal">(internal label)</span></label>
                           <input
                             className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-on-surface-variant/30"
                             placeholder="e.g. Refund Policy, Office Hours, Product Pricing..."
@@ -795,7 +816,7 @@ function DashboardContent() {
 
                         {/* Expected Question */}
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Expected User Question <span className="text-on-surface-variant/30 normal-case tracking-normal font-normal">(what the user might ask)</span></label>
+                          <label className="text-xs font-bold text-on-surface-variant/60">Expected User Question <span className="text-on-surface-variant/30 normal-case tracking-normal font-normal">(what the user might ask)</span></label>
                           <input
                             className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-on-surface-variant/30"
                             placeholder='e.g. "How do I request a refund?"'
@@ -806,14 +827,14 @@ function DashboardContent() {
 
                         {/* Official Answer */}
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Official Answer <span className="text-[10px] text-error/60 font-bold normal-case tracking-normal">*required</span></label>
+                          <label className="text-xs font-bold text-on-surface-variant/60">Official Answer <span className="text-xs text-error/60 font-bold normal-case tracking-normal">*required</span></label>
                           <textarea
                             className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface text-sm h-36 outline-none resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-on-surface-variant/30"
                             placeholder='e.g. "Refunds can be requested within 30 days of purchase by contacting support@..."'
                             value={manualA}
                             onChange={(e) => setManualA(e.target.value)}
                           />
-                          <p className="text-[10px] text-on-surface-variant/40">This is the exact text Oracle will use to answer the question. Write it clearly and completely.</p>
+                          <p className="text-xs text-on-surface-variant/40">This is the exact text Oracle will use to answer the question. Write it clearly and completely.</p>
                         </div>
                       </div>
 
@@ -836,7 +857,7 @@ function DashboardContent() {
                       <button
                         onClick={handleManualIngest}
                         disabled={!manualA}
-                        className="w-full flex items-center justify-center gap-2 bg-primary text-white dark:text-zinc-950 font-bold py-3.5 rounded-xl text-sm hover:brightness-110 active:scale-95 transition-all disabled:opacity-40 disabled:grayscale shadow-lg shadow-primary/20"
+                        className="w-full flex items-center justify-center gap-2 bg-primary text-white dark:text-zinc-950 font-bold py-3.5 rounded-xl text-sm hover:brightness-110 transition-all disabled:opacity-40 disabled:grayscale shadow-lg"
                       >
                         <span className="material-symbols-outlined text-sm">add_circle</span>
                         Add to Knowledge Base
@@ -858,7 +879,7 @@ function DashboardContent() {
                       <button
                         key={s}
                         onClick={() => setAuditScope(s)}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           auditScope === s ? "bg-primary text-white dark:text-zinc-950 shadow" : "text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
@@ -873,7 +894,7 @@ function DashboardContent() {
                       <button
                         key={s}
                         onClick={() => setAuditSort(s)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-1.5 ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
                           auditSort === s ? "bg-primary text-white dark:text-zinc-950 shadow" : "text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
@@ -921,9 +942,9 @@ function DashboardContent() {
                 )}
 
                 {/* Table */}
-                <div className="bg-surface-container-low rounded-2xl overflow-hidden border border-outline-variant/10 shadow-xl">
+                <div className="bg-surface-container-low rounded-2xl overflow-hidden border border-outline-variant/10 shadow-sm">
                   <table className="w-full text-left">
-                    <thead className="bg-surface-container-high/50 text-on-surface-variant text-[10px] uppercase font-black tracking-widest">
+                    <thead className="bg-surface-container-high/50 text-on-surface-variant text-xs font-bold">
                       <tr>
                         <th className="px-4 py-4">
                           <input type="checkbox" className="rounded"
@@ -963,14 +984,14 @@ function DashboardContent() {
                             <span className="text-sm font-semibold text-on-surface group-hover:text-primary transition-colors block">
                               {sess.title === "New Conversation" ? `Chat · ${new Date(sess.updated_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : sess.title}
                             </span>
-                            <span className="text-[10px] font-mono text-on-surface-variant/30">{sess.id.slice(0, 12)}...</span>
+                            <span className="text-xs font-mono text-on-surface-variant/30">{sess.id.slice(0, 12)}...</span>
                           </td>
                           <td className="px-4 py-4">
-                            <span className={`text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-lg ${sess.is_internal ? 'bg-primary/10 text-primary' : 'bg-orange-500/10 text-orange-600'}`}>
+                            <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${sess.is_internal ? 'bg-primary/10 text-primary' : 'bg-orange-500/10 text-orange-600'}`}>
                               {sess.is_internal ? 'Admin' : 'Public'}
                             </span>
                           </td>
-                          <td className="px-4 py-4 text-right pr-6 text-[11px] font-bold text-on-surface-variant/60">{new Date(sess.updated_at).toLocaleDateString()}</td>
+                          <td className="px-4 py-4 text-right pr-6 text-xs font-bold text-on-surface-variant/60">{new Date(sess.updated_at).toLocaleDateString()}</td>
                           <td className="px-4 py-4">
                             <button
                               onClick={(e) => {
@@ -1029,7 +1050,7 @@ function DashboardContent() {
                       <button
                         key={t}
                         onClick={() => setTrashType(t)}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           trashType === t ? "bg-error/80 text-white shadow" : "text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
@@ -1063,7 +1084,7 @@ function DashboardContent() {
                       })}
                       className="flex items-center gap-1.5 px-4 py-2 bg-error/10 text-error text-xs font-bold rounded-xl hover:bg-error/20 transition-all border border-error/20"
                     >
-                      <span className="material-symbols-outlined text-sm">delete_forever</span> Destroy Selected
+                      <span className="material-symbols-outlined text-sm">delete_forever</span> Delete selected for good
                     </button>
                     <button
                       onClick={() => setBulkAction({
@@ -1084,10 +1105,10 @@ function DashboardContent() {
                 {/* Empty state */}
                 {trash.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
-                    <div className="w-20 h-20 rounded-3xl bg-surface-container flex items-center justify-center">
+                    <div className="w-20 h-20 rounded-2xl bg-surface-container flex items-center justify-center">
                       <span className="material-symbols-outlined text-4xl text-on-surface-variant/20">delete_sweep</span>
                     </div>
-                    <p className="text-lg font-bold text-on-surface">Archive is empty</p>
+                    <p className="text-lg font-bold text-on-surface">The trash is empty</p>
                     <p className="text-sm text-on-surface-variant max-w-xs">
                       {trashFilter || trashType !== "all" ? "No items match your current filters." : "No documents have been archived. Items you delete from the knowledge base will appear here."}
                     </p>
@@ -1113,8 +1134,8 @@ function DashboardContent() {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-on-surface truncate">{doc.filename}</p>
                           <div className="flex items-center gap-3 mt-0.5">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-error/60">{doc.source_type}</span>
-                            <span className="text-[10px] text-on-surface-variant/40">Archived {doc.deleted_at ? new Date(doc.deleted_at).toLocaleDateString() : "—"}</span>
+                            <span className="text-xs font-bold text-error/60">{doc.source_type}</span>
+                            <span className="text-xs text-on-surface-variant/40">Archived {doc.deleted_at ? new Date(doc.deleted_at).toLocaleDateString() : "—"}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1140,7 +1161,7 @@ function DashboardContent() {
                             })}
                             className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-error/80 bg-error/5 rounded-xl hover:bg-error/10 transition-all"
                           >
-                            <span className="material-symbols-outlined text-sm">delete_forever</span> Destroy
+                            <span className="material-symbols-outlined text-sm">delete_forever</span> Delete for good
                           </button>
                         </div>
                       </div>
@@ -1180,64 +1201,29 @@ function DashboardContent() {
                 <div className="max-w-6xl space-y-10">
                   
                   {/* --- Main AI Engine Configuration --- */}
-                  <div className="bg-surface-container-low rounded-3xl border border-outline-variant/10 shadow-xl overflow-hidden">
+                  <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
                     <div className="px-7 py-5 border-b border-outline-variant/10 flex items-center gap-3">
                       <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
                         <span className="material-symbols-outlined text-primary text-lg">settings_suggest</span>
                       </div>
                       <div>
-                        <h3 className="text-base font-black text-on-surface">AI Model & Strategy</h3>
-                        <p className="text-[11px] text-on-surface-variant/60">Configure primary engine and reasoning thresholds</p>
+                        <h3 className="text-base font-bold text-on-surface">Assistant</h3>
+                        <p className="text-sm text-on-surface-variant">How the assistant greets people and how strictly it matches</p>
                       </div>
                     </div>
 
                     <form onSubmit={handleSaveAiConfig} className="p-7 space-y-8">
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                         
-                        {/* Left: Provider Selection */}
-                        <div className="space-y-6">
-                          <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Active Primary Engine</label>
-                            <div className="grid grid-cols-1 gap-2">
-                              {PROVIDERS.map((p) => (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  onClick={() => setActiveProvider(p.id)}
-                                  className={`flex items-center gap-3 p-4 rounded-2xl border transition-all text-left ${
-                                    activeProvider === p.id 
-                                      ? "bg-primary/10 border-primary shadow-sm" 
-                                      : "bg-surface-container-lowest border-outline-variant/10 hover:border-outline-variant/30"
-                                  }`}
-                                >
-                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${activeProvider === p.id ? "bg-primary text-white dark:text-zinc-950" : "bg-surface-container-high text-on-surface-variant"}`}>
-                                    <span className="material-symbols-outlined text-lg">{p.icon}</span>
-                                  </div>
-                                  <div className="flex-1">
-                                    <p className={`text-sm font-bold ${activeProvider === p.id ? "text-primary" : "text-on-surface"}`}>{p.name}</p>
-                                    <p className="text-[10px] text-on-surface-variant/50">{p.desc}</p>
-                                  </div>
-                                  {activeProvider === p.id && <span className="material-symbols-outlined text-primary text-sm">check_circle</span>}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="space-y-3">
-                             <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Grok Reasoning Version</label>
-                              <div className="relative">
-                                <select
-                                  name="grok_model"
-                                  defaultValue={config?.grok_model || "grok-3-auto"}
-                                  className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 appearance-none transition-all cursor-pointer"
-                                >
-                                  <option value="grok-3-auto">Grok-3 Auto — Default</option>
-                                  <option value="grok-3-fast">Grok-3 Fast — Low latency</option>
-                                  <option value="grok-4">Grok-4 — Expert Analysis</option>
-                                  <option value="grok-4-mini-thinking-tahoe">Grok-4 Mini (Thinking)</option>
-                                </select>
-                                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant/40 pointer-events-none">unfold_more</span>
-                              </div>
+                        {/* Left: which models answer */}
+                        <div className="space-y-4">
+                          <div>
+                            <p className="font-semibold text-on-surface">How answers are made</p>
+                            <p className="mt-1 text-on-surface-variant">
+                              Cohere finds the passages that match a question. Google&apos;s Gemma 3 model writes the
+                              answer from those passages, in the visitor&apos;s language. If Google is unavailable, a free
+                              OpenRouter model takes over. The models are set on the server, not here.
+                            </p>
                           </div>
                         </div>
 
@@ -1245,25 +1231,26 @@ function DashboardContent() {
                         <div className="space-y-6">
                           <div className="space-y-3">
                              <div className="flex items-center justify-between">
-                               <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Semantic Sensitivity</label>
-                               <span className="text-sm font-black text-primary" id="thresh-display">{config?.similarity_threshold || "0.5"}</span>
+                               <label htmlFor="threshold" className="font-semibold text-on-surface">Match strictness</label>
+                               <span className="text-sm font-semibold text-on-surface" id="thresh-display">{config?.similarity_threshold || "0.75"}</span>
                              </div>
                              <input
                                type="range"
+                               id="threshold"
                                name="threshold"
-                               min="0.1" max="0.9" step="0.05"
-                               defaultValue={config?.similarity_threshold || "0.5"}
+                               min="0.3" max="0.95" step="0.05"
+                               defaultValue={config?.similarity_threshold || "0.75"}
                                onInput={(e) => {
                                  const el = document.getElementById("thresh-display");
                                  if (el) el.textContent = (e.target as HTMLInputElement).value;
                                }}
                                className="w-full accent-primary"
                              />
-                             <p className="text-[10px] text-on-surface-variant/40">Higher values = broader matches. Lower values = strict precision.</p>
+                             <p className="text-sm text-on-surface-variant">Higher lets looser matches through. Lower answers only when a passage is very close to the question.</p>
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Persona Greeting</label>
+                            <label className="font-semibold text-on-surface">Greeting</label>
                             <textarea
                               name="greeting"
                               defaultValue={config?.greeting_message}
@@ -1273,7 +1260,7 @@ function DashboardContent() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Fallback Message</label>
+                            <label className="font-semibold text-on-surface">When there&apos;s no answer</label>
                             <textarea
                               name="fallback"
                               defaultValue={config?.fallback_message}
@@ -1288,9 +1275,9 @@ function DashboardContent() {
                         <button
                           type="submit"
                           disabled={aiSaving}
-                          className="flex items-center gap-2 bg-primary text-white dark:text-zinc-950 px-8 py-3 rounded-xl font-bold text-sm hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
+                          className="flex items-center gap-2 bg-primary text-white dark:text-zinc-950 px-8 py-3 rounded-xl font-bold text-sm hover:brightness-110 transition-all shadow-lg disabled:opacity-50"
                         >
-                          {aiSaving ? <><span className="material-symbols-outlined animate-spin text-sm">refresh</span>Saving...</> : <><span className="material-symbols-outlined text-sm">save</span>Save AI Strategy</>}
+                          {aiSaving ? <><span className="material-symbols-outlined animate-spin text-sm">refresh</span>Saving...</> : <>Save settings</>}
                         </button>
                       </div>
                     </form>
@@ -1301,16 +1288,16 @@ function DashboardContent() {
                     <div className="lg:col-span-3 space-y-8">
                       
                       {/* Chat Suggestions */}
-                      <div className="bg-surface-container-low rounded-3xl border border-outline-variant/10 shadow-xl overflow-hidden">
+                      <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
                         <div className="px-7 py-5 border-b border-outline-variant/10 flex items-center gap-3 text-secondary">
                           <span className="material-symbols-outlined text-lg">lightbulb</span>
-                          <h3 className="text-base font-black text-on-surface">Conversation Starters</h3>
+                          <h3 className="text-base font-bold text-on-surface">Conversation Starters</h3>
                         </div>
                         <div className="p-7 space-y-4">
                           <div className="space-y-3">
                             {suggestionInputs.map((q, i) => (
                               <div key={i} className="flex gap-2 items-center">
-                                <span className="text-[10px] font-black text-on-surface-variant/30 w-4 shrink-0">{i + 1}</span>
+                                <span className="text-xs font-bold text-on-surface-variant/30 w-4 shrink-0">{i + 1}</span>
                                 <input
                                   value={q}
                                   onChange={(e) => {
@@ -1325,7 +1312,7 @@ function DashboardContent() {
                               </div>
                             ))}
                             {suggestionInputs.length < 5 && (
-                              <button onClick={() => setSuggestionInputs([...suggestionInputs, ""])} className="w-full border-2 border-dashed border-outline-variant/10 rounded-xl py-2 text-[10px] uppercase font-black tracking-widest text-on-surface-variant/40 hover:text-secondary transition-all">+ Add Starter</button>
+                              <button onClick={() => setSuggestionInputs([...suggestionInputs, ""])} className="w-full border-2 border-dashed border-outline-variant/10 rounded-xl py-2 text-xs font-bold text-on-surface-variant/40 hover:text-secondary transition-all">+ Add Starter</button>
                             )}
                           </div>
                           <button
@@ -1343,34 +1330,26 @@ function DashboardContent() {
 
                     {/* Right: Identity & Security (2/5) */}
                     <div className="lg:col-span-2 space-y-8">
-                       <div className="bg-surface-container-low rounded-3xl border border-outline-variant/10 shadow-xl overflow-hidden">
+                       <div className="bg-surface-container-low rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
                           <div className="px-7 py-5 border-b border-outline-variant/10 flex items-center gap-3">
                             <div className="w-9 h-9 bg-tertiary/10 rounded-xl flex items-center justify-center text-tertiary">
                               <span className="material-symbols-outlined text-lg">security</span>
                             </div>
-                            <h3 className="text-base font-black text-on-surface">Admin Identity</h3>
+                            <h3 className="text-base font-bold text-on-surface">Your account</h3>
                           </div>
                           <form onSubmit={handleSaveIdentity} className="p-7 space-y-5">
-                             <div className="space-y-1.5">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/60">Display Name</label>
-                                <input
-                                  value={displayName}
-                                  onChange={(e) => setDisplayName(e.target.value)}
-                                  className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-on-surface text-sm outline-none focus:ring-1 focus:ring-tertiary"
-                                />
-                             </div>
-                             <div className="pt-2 border-t border-outline-variant/10 space-y-4">
-                                <p className="text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-wider">Change Password</p>
-                                <input type="password" value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} placeholder="Current Password" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-error/20" />
-                                <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="New Password" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/20" />
-                                <input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Confirm New" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/20" />
+                             <div className="space-y-4">
+                                <p className="font-semibold text-on-surface">Change password</p>
+                                <input type="password" value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} placeholder="Current password" aria-label="Current password" autoComplete="current-password" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-error/20" />
+                                <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="New password (10+ characters)" aria-label="New password" autoComplete="new-password" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/20" />
+                                <input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Repeat new password" aria-label="Repeat new password" autoComplete="new-password" className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/20" />
                              </div>
 
-                             {error && <p className="text-[10px] text-error font-bold">{error}</p>}
-                             {success && <p className="text-[10px] text-emerald-500 font-bold">{success}</p>}
+                             {error && <p className="text-xs text-error font-bold">{error}</p>}
+                             {success && <p className="text-xs text-emerald-500 font-bold">{success}</p>}
 
-                             <button type="submit" disabled={identitySaving} className="w-full bg-tertiary text-white dark:text-zinc-950 py-3 rounded-xl font-bold text-sm shadow-lg shadow-tertiary/20 disabled:opacity-40">
-                               {identitySaving ? "Wait..." : "Update Profile"}
+                             <button type="submit" disabled={identitySaving} className="w-full bg-tertiary text-white dark:text-zinc-950 py-3 rounded-xl font-bold text-sm shadow-lg disabled:opacity-40">
+                               {identitySaving ? "Saving…" : "Change password"}
                              </button>
                           </form>
                        </div>
@@ -1386,21 +1365,21 @@ function DashboardContent() {
             <div className="flex-1 flex flex-col h-full bg-surface-dim overflow-hidden animate-in slide-in-from-right-8 duration-500">
                <div className="flex items-center justify-between px-8 py-5 bg-surface-container-low border-b border-outline-variant/10 shrink-0">
                   <div className="flex items-center gap-4">
-                     <button onClick={() => setSelectedSession(null)} className="flex items-center gap-2 text-primary font-bold hover:gap-3 transition-all"><span className="material-symbols-outlined leading-none">arrow_back</span><span className="text-sm uppercase tracking-widest">Return to Archive</span></button>
+                     <button onClick={() => setSelectedSession(null)} className="flex items-center gap-2 text-primary font-bold hover:gap-3 transition-all"><span className="material-symbols-outlined leading-none">arrow_back</span><span className="text-sm">Back to conversations</span></button>
                      <div className="w-px h-6 bg-outline-variant/20" />
-                     <div className="flex flex-col"><h2 className="text-sm font-black uppercase tracking-widest text-on-surface">{selectedSession.title}</h2><span className="text-[10px] font-mono text-zinc-500 opacity-60 uppercase">{selectedSession.is_internal ? 'Admin Terminal' : 'Public Environment'} Trace</span></div>
+                     <div className="flex flex-col"><h2 className="text-sm font-bold text-on-surface">{selectedSession.title}</h2><span className="text-xs font-mono text-zinc-500 opacity-60">{selectedSession.is_internal ? 'Dashboard chat' : 'Website visitor'}</span></div>
                   </div>
-                  <div className="flex items-center gap-4"><span className="text-[10px] font-black text-zinc-500 opacity-50 uppercase tracking-[0.2em]">Transaction Verified</span><span className="material-symbols-outlined text-primary">verified</span></div>
+                  
                </div>
 
                <div className="flex-1 flex overflow-hidden">
                   <div className="w-80 bg-surface-container-lowest border-r border-outline-variant/10 flex flex-col shrink-0">
-                     <div className="p-4 border-b border-outline-variant/5"><p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Session Timeline</p></div>
+                     <div className="p-4 border-b border-outline-variant/5"><p className="text-xs font-bold text-zinc-500">Messages</p></div>
                      <div className="flex-1 overflow-y-auto custom-scrollbar">
                         {loadingDetail ? <div className="p-4 space-y-4">{[1,2,3,4].map(i => <Skeleton key={i} className="h-16 rounded-xl" />)}</div> 
                         : sessionDetail.map((msg, idx) => (
                           <button key={idx} onClick={() => setActiveMsgIndex(idx)} className={`w-full p-4 flex flex-col gap-1 text-left border-b border-outline-variant/5 transition-all ${activeMsgIndex === idx ? 'bg-primary/10 border-r-2 border-r-primary shadow-inner' : 'hover:bg-surface-container'}`}>
-                             <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest italic">{new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                             <span className="text-xs font-bold text-zinc-500">{new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                              <span className="text-xs font-bold text-on-surface line-clamp-1">{msg.query}</span>
                           </button>
                         ))}
@@ -1408,31 +1387,31 @@ function DashboardContent() {
                   </div>
 
                   <div className="flex-1 flex flex-col min-w-0 bg-surface-dim overflow-y-auto custom-scrollbar">
-                     {loadingDetail ? <div className="p-8 space-y-8"><Skeleton className="h-40 rounded-3xl" /><Skeleton className="h-64 rounded-3xl" /></div> 
+                     {loadingDetail ? <div className="p-8 space-y-8"><Skeleton className="h-40 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div> 
                      : sessionDetail[activeMsgIndex] ? (
                         <div className="p-8 space-y-12 max-w-5xl mx-auto w-full">
                            <div className="space-y-6">
-                              <div className="bg-surface-container-low p-8 rounded-[2rem] border border-outline-variant/10 shadow-xl">
-                                 <div className="flex items-center gap-3 mb-6"><div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary"><span className="material-symbols-outlined text-lg">psychology</span></div><p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500">Subject Query</p></div>
+                              <div className="bg-surface-container-low p-8 rounded-2xl border border-outline-variant/10 shadow-sm">
+                                 <div className="flex items-center gap-3 mb-6"><div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary"><span className="material-symbols-outlined text-lg">psychology</span></div><p className="text-xs font-bold text-zinc-500">Question</p></div>
                                  <p className="text-xl font-medium text-on-surface leading-normal">{sessionDetail[activeMsgIndex].query}</p>
                               </div>
-                              <div className="bg-surface-container-lowest p-8 rounded-[2rem] border border-outline-variant/20 shadow-2xl relative">
-                                 <div className="flex items-center gap-3 mb-6"><div className="w-10 h-10 rounded-2xl bg-secondary/10 flex items-center justify-center text-secondary"><span className="material-symbols-outlined text-lg">verified_user</span></div><p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500">Analysis Answer</p></div>
+                              <div className="bg-surface-container-lowest p-8 rounded-2xl border border-outline-variant/20 shadow-sm relative">
+                                 <div className="flex items-center gap-3 mb-6"><div className="w-10 h-10 rounded-2xl bg-secondary/10 flex items-center justify-center text-secondary"><span className="material-symbols-outlined text-lg">verified_user</span></div><p className="text-xs font-bold text-zinc-500">Answer</p></div>
                                  <p className="text-on-surface-variant text-base leading-relaxed whitespace-pre-wrap">{sessionDetail[activeMsgIndex].answer}</p>
                               </div>
                            </div>
                            {sessionDetail[activeMsgIndex].context_used && sessionDetail[activeMsgIndex].context_used.length > 0 && (
                              <div className="space-y-6">
-                                <div className="flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /><p className="text-xs font-black uppercase tracking-[0.3em] text-zinc-500 italic">Valid Evidence Context</p></div>
+                                <div className="flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /><p className="text-xs font-bold text-zinc-500">Valid Evidence Context</p></div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                    {sessionDetail[activeMsgIndex].context_used.map((src: any, ci: number) => (
-                                      <div key={ci} className="bg-surface-container-high/15 p-6 rounded-3xl border border-outline-variant/10 hover:border-primary/40 transition-all group relative overflow-hidden">
+                                      <div key={ci} className="bg-surface-container-high/15 p-6 rounded-2xl border border-outline-variant/10 hover:border-primary/40 transition-all group relative overflow-hidden">
                                          <div className="flex items-baseline justify-between mb-3">
-                                            <span className="text-[10px] font-black text-primary uppercase">Vector 0{ci+1}</span>
-                                            {src.score && <span className="text-[10px] font-mono text-zinc-500 font-bold">{(src.score * 100).toFixed(1)}% match</span>}
+                                            <span className="text-xs font-bold text-primary">Vector 0{ci+1}</span>
+                                            {src.score && <span className="text-xs font-mono text-zinc-500 font-bold">{(src.score * 100).toFixed(1)}% match</span>}
                                          </div>
-                                         <p className="text-[11px] text-on-surface font-bold truncate mb-2 opacity-80">{src.filename || "Unknown Source"}</p>
-                                         <p className="text-xs text-zinc-400 italic leading-relaxed line-clamp-4">
+                                         <p className="text-xs text-on-surface font-bold truncate mb-2 opacity-80">{src.filename || "Unknown Source"}</p>
+                                         <p className="text-xs text-zinc-400 leading-relaxed line-clamp-4">
                                             "{typeof src.content === 'string' ? src.content : (typeof src === 'string' ? src : 'Relevance metadata exists, but text chunk not stored in legacy log.')}"
                                           </p>
                                       </div>
@@ -1453,12 +1432,12 @@ function DashboardContent() {
          <div className="space-y-6">
             <p className="text-on-surface-variant text-sm leading-relaxed">You are about to modify a critical system parameter. This will affect all future AI generations and retrieval logic.</p>
             <div className="bg-surface-container-high p-5 rounded-2xl border border-outline-variant/10">
-               <p className="text-[10px] uppercase font-black tracking-widest text-zinc-500 mb-2">{confirmConfig?.label}</p>
+               <p className="text-xs font-bold text-zinc-500 mb-2">{confirmConfig?.label}</p>
                <p className="text-sm font-bold text-on-surface truncate">{confirmConfig?.value}</p>
             </div>
             <div className="flex justify-end gap-3 pt-4">
-               <button onClick={() => setConfirmConfig(null)} className="px-6 py-2 text-zinc-500 font-bold uppercase text-[10px] tracking-widest">Cancel</button>
-               <button onClick={handleConfigSave} className="bg-primary text-on-primary px-10 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest shadow-xl">Confirm & Apply</button>
+               <button onClick={() => setConfirmConfig(null)} className="px-6 py-2 text-zinc-500 font-bold text-xs">Cancel</button>
+               <button onClick={handleConfigSave} className="bg-primary text-on-primary px-10 py-3 rounded-xl font-bold text-xs shadow-sm">Confirm & Apply</button>
             </div>
          </div>
       </Modal>
@@ -1499,7 +1478,7 @@ function DashboardContent() {
             <span className="material-symbols-outlined text-3xl">inventory_2</span>
           </div>
           <div className="text-center">
-            <p className="text-on-surface font-medium">Are you sure you want to archive this document?</p>
+            <p className="text-on-surface font-medium">Move this document to the trash? You can restore it later.</p>
             <p className="text-xs text-on-surface-variant/60 mt-2">It will be moved to the Trash and can be restored later.</p>
           </div>
         </div>
@@ -1522,7 +1501,7 @@ function DashboardContent() {
             <button 
               onClick={handleBulkAction}
               disabled={actionLoading}
-              className={`${bulkAction?.type === 'restore-docs' ? 'btn-primary' : 'btn-error'} px-8 py-2.5 rounded-xl font-bold min-w-[140px]`}
+              className={`${bulkAction?.type === 'restore-docs' ? 'btn-primary' : 'btn-error'}px-8 py-2.5 rounded-xl font-bold min-w-[140px]`}
             >
               {actionLoading ? (
                 <>
@@ -1559,16 +1538,16 @@ function Table({ items, onDelete, onRestore, onPermanent, type, loading }: any) 
   if (loading) return <div className="p-6 space-y-4">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-12 w-full rouned-xl" />)}</div>;
 
   return (
-    <div className="bg-surface-container-low rounded-2xl overflow-hidden border border-outline-variant/10 shadow-2xl">
+    <div className="bg-surface-container-low rounded-2xl overflow-hidden border border-outline-variant/10 shadow-sm">
       <table className="w-full text-left">
-        <thead className="bg-surface-container-high/50 text-on-surface-variant text-[10px] uppercase font-black tracking-widest">
+        <thead className="bg-surface-container-high/50 text-on-surface-variant text-xs font-bold">
           <tr><th className="px-6 py-4">Title</th><th className="px-6 py-4 text-center">Source</th><th className="px-6 py-4 text-right pr-12">Actions</th></tr>
         </thead>
         <tbody className="divide-y divide-zinc-800/10">
           {items.map((doc: any) => (
             <tr key={doc.id} className="group hover:bg-surface-container-high transition-colors">
               <td className="px-6 py-5 text-sm font-medium text-on-surface">{doc.filename}</td>
-              <td className="px-6 py-5 text-center text-[10px] font-black uppercase text-secondary tracking-widest">{doc.source_type}</td>
+              <td className="px-6 py-5 text-center text-xs font-bold text-secondary">{doc.source_type}</td>
               <td className="px-6 py-5 text-right pr-12 opacity-80 group-hover:opacity-100 transition-opacity">
                 {type === "active" ? (
                   <button onClick={() => onDelete(doc.id)} className="material-symbols-outlined text-lg hover:text-error">archive</button>
@@ -1594,8 +1573,8 @@ function FormalConfigField({ label, value, onEdit, onCancel, onSave, isEditing, 
   return (
     <div className="space-y-4 group">
        <div className="flex justify-between items-center">
-          <label className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em]">{label}</label>
-          {!isEditing && <button onClick={onEdit} className="text-[10px] font-black text-primary uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-all">Edit Parameter</button>}
+          <label className="text-xs font-bold text-zinc-500">{label}</label>
+          {!isEditing && <button onClick={onEdit} className="text-xs font-bold text-primary opacity-0 group-hover:opacity-100 transition-all">Edit Parameter</button>}
        </div>
        
        {isEditing ? (
@@ -1609,8 +1588,8 @@ function FormalConfigField({ label, value, onEdit, onCancel, onSave, isEditing, 
               <input className="w-full bg-surface-container-lowest border-2 border-primary/20 rounded-xl p-4 text-on-surface outline-none focus:border-primary transition-all" value={val} onChange={(e) => setVal(e.target.value)} />
             )}
             <div className="flex justify-end gap-3">
-               <button onClick={onCancel} className="px-4 py-2 text-[10px] font-black text-zinc-500 tracking-widest uppercase">Cancel</button>
-               <button onClick={() => onSave(val)} className="bg-primary text-on-primary px-6 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase shadow-md">Apply Change</button>
+               <button onClick={onCancel} className="px-4 py-2 text-xs font-bold text-zinc-500">Cancel</button>
+               <button onClick={() => onSave(val)} className="bg-primary text-on-primary px-6 py-2 rounded-lg text-xs font-bold shadow-md">Apply Change</button>
             </div>
          </div>
        ) : (
@@ -1627,16 +1606,16 @@ function Badge({ label, color }: any) {
     primary: "text-primary border-primary/20 bg-primary/5",
     orange: "text-orange-500 border-orange-500/20 bg-orange-500/5"
   };
-  return <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest border ${colors[color as keyof typeof colors]}`}>{label}</span>;
+  return <span className={`px-2 py-0.5 rounded-lg text-xs font-bold border ${colors[color as keyof typeof colors]}`}>{label}</span>;
 }
 
 function StatCard({ title, value, icon, color, glow }: any) {
   return (
-    <div className="bg-surface-container-low p-7 rounded-[2rem] border border-outline-variant/10 hover:bg-surface-container transition-all relative overflow-hidden group shadow-2xl">
-      <div className={`absolute -right-4 -top-4 w-32 h-32 ${glow} rounded-full blur-3xl`} />
+    <div className="bg-surface-container-low p-7 rounded-2xl border border-outline-variant/10 hover:bg-surface-container transition-all relative overflow-hidden group shadow-sm">
+      <div className={`absolute -right-4 -top-4 w-32 h-32 ${glow}rounded-full blur-3xl`} />
       <div className="relative z-10 flex justify-between items-start">
-        <div><p className="text-on-surface-variant text-[10px] font-black uppercase tracking-widest mb-2 opacity-60">{title}</p><h3 className="text-5xl font-black text-on-surface tracking-tighter">{value}</h3></div>
-        <div className={`w-12 h-12 ${glow} rounded-2xl flex items-center justify-center`}><span className={`material-symbols-outlined ${color} text-2xl`}>{icon}</span></div>
+        <div><p className="text-on-surface-variant text-xs font-bold mb-2 opacity-60">{title}</p><h3 className="text-5xl font-bold text-on-surface tracking-tight">{value}</h3></div>
+        <div className={`w-12 h-12 ${glow}rounded-2xl flex items-center justify-center`}><span className={`material-symbols-outlined ${color}text-2xl`}>{icon}</span></div>
       </div>
     </div>
   );

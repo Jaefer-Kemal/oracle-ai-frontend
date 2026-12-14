@@ -2,13 +2,15 @@
 
 @theme {
   /* Common Radii */
-  --radius-default: 0.125rem;
-  --radius-lg: 0.25rem;
-  --radius-xl: 0.5rem;
+  --radius-default: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
   --radius-full: 9999px;
 
   /* Typography */
-  --font-inter: "Inter", sans-serif;
+  --font-sans: "Hanken Grotesk Variable", "Noto Sans Ethiopic", system-ui, sans-serif;
+  --font-inter: "Hanken Grotesk Variable", "Noto Sans Ethiopic", system-ui, sans-serif;
+  --font-serif: "Literata Variable", Georgia, serif;
 
   /* Obsidian Prism Color Palette - Default Dark Variable Mapping */
   --color-background: var(--background);
@@ -55,104 +57,99 @@
 
 @layer base {
   :root {
-    /* === LIGHT THEME === */
-    --background: #fcfaff;
-    --on-background: #1a1a1f;
-    --surface: #fcfaff;
-    --on-surface: #1a1a1f;
-    /* Better on-surface-variant for light (darker for readability) */
-    --on-surface-variant: #2d2936;
-    --surface-variant: #e6e0eb;
-    --surface-dim: #eeebf4;
-    --surface-bright: #fcfaff;
-    
-    --primary: #6833ea;
-    --primary-container: #ede4ff;
-    --on-primary-container: #1b0060;
-    --inverse-primary: #cdbdff;
-    
-    --secondary: #006874;
-    --secondary-container: #9cf0ff;
-    --on-secondary-container: #001f24;
-    
-    --tertiary: #6c37a9;
-    --tertiary-container: #f1e0ff;
-    
-    --surface-container-lowest: #ffffff;
-    --surface-container-low: #f7f2fb;
-    --surface-container: #f1ecf5;
-    --surface-container-high: #ebe6f0;
-    --surface-container-highest: #e5e1e9;
-    
-    --outline: #948da2;
-    --outline-variant: #cac4cf;
-    
-    --error: #ba1a1a;
+    /* === LIGHT THEME: paper, ink and a highlighter === */
+    --background: #f3f5f8;
+    --on-background: #121a2b;
+    --surface: #f3f5f8;
+    --on-surface: #121a2b;
+    --on-surface-variant: #455064;
+    --surface-variant: #e4e8ee;
+    --surface-dim: #eceff4;
+    --surface-bright: #ffffff;
 
-    /* Navigation shell - light */
-    --nav-bg: rgba(252, 250, 255, 0.85);
-    --nav-border: rgba(148, 141, 162, 0.2);
-    --nav-text: #1a1a1f;
-    --nav-text-muted: #6b7280;
-    --nav-hover-bg: rgba(104, 51, 234, 0.07);
-    --nav-icon: #6b7280;
-    --shell-border: rgba(148, 141, 162, 0.15);
+    /* Ink: primary actions */
+    --primary: #172033;
+    --primary-container: #fff1b8;      /* highlighter: marks source passages */
+    --on-primary-container: #3b2e00;
+    --inverse-primary: #f2d46b;
+
+    --secondary: #0d6b5b;              /* answered / success */
+    --secondary-container: #d3efe8;
+    --on-secondary-container: #04382f;
+
+    --tertiary: #8a4f0e;
+    --tertiary-container: #f7e3c9;
+
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f8f9fb;
+    --surface-container: #eef1f5;
+    --surface-container-high: #e6eaf0;
+    --surface-container-highest: #dde2e9;
+
+    --outline: #6f7a8c;
+    --outline-variant: #cbd2dc;
+
+    --error: #b3261e;
+
+    --nav-bg: rgba(243, 245, 248, 0.92);
+    --nav-border: rgba(111, 122, 140, 0.22);
+    --nav-text: #121a2b;
+    --nav-text-muted: #556074;
+    --nav-hover-bg: rgba(23, 32, 51, 0.06);
+    --nav-icon: #556074;
+    --shell-border: rgba(111, 122, 140, 0.2);
     --on-primary: #ffffff;
-    /* Scroll */
-    --scroll-thumb: rgba(148, 141, 162, 0.35);
-    --scroll-thumb-hover: rgba(104, 51, 234, 0.5);
+    --scroll-thumb: rgba(111, 122, 140, 0.35);
+    --scroll-thumb-hover: rgba(23, 32, 51, 0.45);
+
+    --sidebar-width: 256px;
+    --topbar-left: 256px;
   }
 
   .dark {
-    /* === DARK THEME (Obsidian Prism) === */
-    --background: #121315;
-    --on-background: #e3e2e3;
-    --surface: #121315;
-    --on-surface: #e3e2e3;
-    --on-surface-variant: #d4cedf;
-    --surface-variant: #343536;
-    --surface-dim: #121315;
-    --surface-bright: #38393a;
-    
-    --primary: #cdbdff;
-    --primary-container: #5d21df;
-    --on-primary-container: #cebfff;
-    --inverse-primary: #6833ea;
-    
-    --secondary: #bdf4ff;
-    --secondary-container: #00e3fd;
-    --on-secondary-container: #00616d;
-    
-    --tertiary: #dab9ff;
-    --tertiary-container: #6c37a9;
-    
-    --surface-container-lowest: #0d0e0f;
-    --surface-container-low: #1b1c1d;
-    --surface-container: #1f2021;
-    --surface-container-high: #292a2b;
-    --surface-container-highest: #343536;
-    
-    --outline: #948da2;
-    --outline-variant: #494456;
-    
+    /* === DARK THEME: night ink, highlighter as the action color === */
+    --background: #0f141c;
+    --on-background: #e6eaf0;
+    --surface: #0f141c;
+    --on-surface: #e6eaf0;
+    --on-surface-variant: #b4bdca;
+    --surface-variant: #2a3240;
+    --surface-dim: #0f141c;
+    --surface-bright: #2a3240;
+
+    --primary: #f2d46b;
+    --primary-container: #4a3c0b;
+    --on-primary-container: #fff1b8;
+    --inverse-primary: #172033;
+
+    --secondary: #7fd6c3;
+    --secondary-container: #0b4a40;
+    --on-secondary-container: #d3efe8;
+
+    --tertiary: #f0b977;
+    --tertiary-container: #5a3409;
+
+    --surface-container-lowest: #0b0f15;
+    --surface-container-low: #151b25;
+    --surface-container: #1a212d;
+    --surface-container-high: #222a37;
+    --surface-container-highest: #2a3240;
+
+    --outline: #8a94a5;
+    --outline-variant: #343d4c;
+
     --error: #ffb4ab;
 
-    /* Navigation shell - dark */
-    --nav-bg: rgba(18, 19, 21, 0.75);
-    --nav-border: rgba(255, 255, 255, 0.06);
-    --nav-text: #e3e2e3;
-    --nav-text-muted: #9ca3af;
+    --nav-bg: rgba(15, 20, 28, 0.92);
+    --nav-border: rgba(255, 255, 255, 0.07);
+    --nav-text: #e6eaf0;
+    --nav-text-muted: #9aa4b3;
     --nav-hover-bg: rgba(255, 255, 255, 0.05);
-    --nav-icon: #9ca3af;
-    --shell-border: rgba(255, 255, 255, 0.06);
-    --on-primary: #121315;
-    /* Scroll */
-    --scroll-thumb: rgba(73, 68, 86, 0.8);
-    --scroll-thumb-hover: rgba(205, 189, 255, 0.4);
-
-    /* Layout Spacing */
-    --sidebar-width: 256px;
-    --topbar-left: 256px;
+    --nav-icon: #9aa4b3;
+    --shell-border: rgba(255, 255, 255, 0.07);
+    --on-primary: #121a2b;
+    --scroll-thumb: rgba(138, 148, 165, 0.4);
+    --scroll-thumb-hover: rgba(242, 212, 107, 0.5);
   }
 
   /* Tablets and below: force sidebar to be zero width by default (drawer mode) */
@@ -174,19 +171,30 @@
   }
 
   html {
-    font-size: 13px !important;
+    font-size: 15px;
   }
 
-  @media (max-width: 640px) {
-    html {
-      font-size: 12px !important;
+  ::selection {
+    background: #fff1b8;
+    color: #121a2b;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
     }
   }
 
   body {
     @apply bg-background text-on-background font-inter antialiased;
     overflow-x: hidden;
-    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   /* Enforce consistent scrollbar — thin and theme-aware */
@@ -242,57 +250,36 @@
     z-index: 1;
   }
   
-  .active-glow::after {
-    content: '';
-    position: absolute;
-    bottom: -100px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 300px;
-    height: 300px;
-    background: radial-gradient(circle, var(--primary-container) 0%, transparent 70%);
-    opacity: 0.15;
-    pointer-events: none;
-    z-index: -1;
-  }
 
   /* Button contrast guarantee — enforced in CSS, not component props */
   .btn-primary {
     background-color: var(--primary);
-    color: #ffffff;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 10px;
+    color: var(--on-primary);
+    font-weight: 600;
+    font-size: 0.95rem;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px color-mix(in srgb, var(--primary) 30%, transparent);
+    transition: background-color 0.15s ease, filter 0.15s ease;
   }
   .btn-primary:hover { filter: brightness(1.1); }
-  .btn-primary:active { transform: scale(0.95); }
+
   .btn-primary:disabled { opacity: 0.5; filter: grayscale(1); }
 
-  /* Dark mode: primary is a light lavender, so text must be dark */
-  .dark .btn-primary { color: #121315; }
 
   .btn-error {
     background-color: var(--error);
     color: #ffffff;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 10px;
+    font-weight: 600;
+    font-size: 0.95rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px color-mix(in srgb, var(--error) 20%, transparent);
+    transition: filter 0.15s ease;
   }
   .btn-error:hover { filter: brightness(1.1); }
-  .btn-error:active { transform: scale(0.95); }
+
   .btn-error:disabled { opacity: 0.5; filter: grayscale(1); }
 
   /* Semantic muted text — replaces all zinc-500 uses */

@@ -31,7 +31,7 @@ export default function SuggestedQuestions({ suggestions, onSelect, className = 
         <button
           key={i}
           onClick={() => handleSelect(q)}
-          className="px-4 py-2 bg-surface-container-low border border-outline-variant/20 rounded-2xl text-xs font-medium text-on-surface hover:border-primary/40 hover:bg-primary/5 hover:text-primary transition-all active:scale-95 flex items-center gap-2 group whitespace-nowrap shadow-sm"
+          className="px-4 py-2 bg-surface-container-low border border-outline-variant/20 rounded-2xl text-xs font-medium text-on-surface hover:border-primary/40 hover:bg-primary/5 hover:text-primary transition-all flex items-center gap-2 group whitespace-nowrap shadow-sm"
         >
           <span className="material-symbols-outlined text-sm text-on-surface-variant/50 group-hover:text-primary transition-colors">
             lightbulb

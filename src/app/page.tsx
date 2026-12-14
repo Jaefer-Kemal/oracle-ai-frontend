@@ -1,337 +1,406 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Markdown from "@/components/chat/Markdown";
+import { api } from "@/lib/api";
+import { API_BASE, setToken } from "@/lib/auth";
 
-// Sample chat to show in the hero
-const DEMO_MESSAGES = [
-  { role: "assistant", content: "Hello! I'm Oracle. How can I help you today?" },
-  { role: "user", content: "What is your return policy?" },
-  { role: "assistant", content: "Our return policy allows returns within 30 days of purchase. Items must be unused and in original packaging. Contact support@company.com to initiate a return." },
-  { role: "user", content: "How long does shipping take?" },
-  { role: "assistant", content: "Standard shipping takes 3-5 business days. Express shipping (1-2 days) is available at checkout." },
+const PORTFOLIO_URL = process.env.NEXT_PUBLIC_PORTFOLIO_URL || "https://jaeferkemal.pro.et";
+
+// The sample documents loaded by the back end's seed script (seed_demo.py).
+const DEMO_DOCUMENTS = [
+  { file: "company-overview.md", title: "Company overview", category: "Company" },
+  { file: "delivery.md", title: "Delivery and pickup", category: "Delivery" },
+  { file: "payment.md", title: "Payment and pricing", category: "Payment" },
+  { file: "returns-warranty.md", title: "Returns and warranty", category: "Returns" },
+  { file: "branches-hours.md", title: "Showroom and opening hours", category: "Locations" },
 ];
 
-export default function HomePage() {
-  const [mounted, setMounted] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatExpanded, setChatExpanded] = useState(false);
+const STARTER_QUESTIONS = [
+  "How long does delivery to Hawassa take?",
+  "Can I return paint I didn't use?",
+  "Do you accept Telebirr?",
+];
 
+interface Source {
+  filename: string;
+  content: string;
+  score: number;
+}
+
+interface Message {
+  role: "user" | "assistant";
+  content: string;
+  sources?: Source[];
+  followUps?: string[];
+  error?: boolean;
+}
+
+type ServerState = "checking" | "waking" | "ready" | "down";
+
+function excerpt(text: string, max = 260): string {
+  const clean = text.replace(/^#+\s.*$/gm, "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? clean.slice(0, max).replace(/\s\S*$/, "") + "…" : clean;
+}
+
+function DocIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M7 3h7l5 5v13H7z" />
+      <path d="M14 3v5h5" />
+      <path d="M10 13h6M10 17h6" />
+    </svg>
+  );
+}
+
+export default function HomePage() {
+  const router = useRouter();
+  const [server, setServer] = useState<ServerState>("checking");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Free hosting sleeps when idle. Wake it as soon as the page opens.
   useEffect(() => {
-    setMounted(true);
-    const saved = localStorage.getItem("oracle_theme") as "light" | "dark";
-    if (saved) {
-      setTheme(saved);
-      document.documentElement.classList.toggle("dark", saved === "dark");
-    } else {
-      document.documentElement.classList.add("dark");
-    }
+    let cancelled = false;
+    const slow = setTimeout(() => !cancelled && setServer((s) => (s === "checking" ? "waking" : s)), 2500);
+    const controller = new AbortController();
+    const giveUp = setTimeout(() => controller.abort(), 90000);
+    fetch(`${API_BASE}/health`, { signal: controller.signal })
+      .then((r) => !cancelled && setServer(r.ok ? "ready" : "down"))
+      .catch(() => !cancelled && setServer("down"))
+      .finally(() => {
+        clearTimeout(slow);
+        clearTimeout(giveUp);
+      });
+    return () => {
+      cancelled = true;
+      clearTimeout(slow);
+      clearTimeout(giveUp);
+      controller.abort();
+    };
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    localStorage.setItem("oracle_theme", next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-  };
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, sending]);
 
-  if (!mounted) return null;
+  const lastSources = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "assistant") return messages[i].sources || [];
+    }
+    return [];
+  }, [messages]);
+  const citedFiles = new Set(lastSources.map((s) => s.filename));
 
-  const features = [
-    { icon: "hub", title: "Vector Intelligence", desc: "Semantic search over your knowledge base with Cohere embeddings and cosine similarity retrieval.", color: "text-primary bg-primary/10 border-primary/20" },
-    { icon: "psychology", title: "Grok-3 Reasoning", desc: "Enterprise-grade AI generation with strict context boundaries — hallucinations are architecturally eliminated.", color: "text-secondary bg-secondary/10 border-secondary/20" },
-    { icon: "shield", title: "Audit Trail", desc: "Every conversation is logged, traceable, and inspectable. Full transparency into AI decision-making.", color: "text-tertiary bg-tertiary/10 border-tertiary/20" },
-    { icon: "bolt", title: "Instant Ingestion", desc: "Upload PDFs, DOCX, or TXT files. Auto-chunk, deduplicate by SHA-256, and embed in seconds.", color: "text-error bg-error/10 border-error/20" },
-  ];
+  async function ask(question: string) {
+    const text = question.trim();
+    if (!text || sending) return;
+    setMessages((m) => [...m, { role: "user", content: text }]);
+    setInput("");
+    setSending(true);
+    try {
+      const res = await api.query(text, sessionId);
+      if (res.session_id) setSessionId(res.session_id);
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          content: res.answer || "No answer came back. Please try again.",
+          sources: res.sources || [],
+          followUps: (res.follow_ups || []).slice(0, 3),
+          error: Boolean(res.error),
+        },
+      ]);
+      setServer("ready");
+    } catch {
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: "The server didn't respond. It may still be waking up; try again in a moment.", error: true },
+      ]);
+    } finally {
+      setSending(false);
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }
 
-  const stats = [
-    { value: "1024d", label: "Embed-v4.0 Engine" },
-    { value: "Grok-3", label: "AI Engine" },
-    { value: "SHA-256", label: "Deduplication" },
-    { value: "<2s", label: "Avg. Response" },
-  ];
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    ask(input);
+  }
+
+  async function openDemo() {
+    setDemoLoading(true);
+    setDemoError("");
+    try {
+      const data = await api.demoLogin();
+      setToken(data.access_token, "Demo visitor", data.expires_in, "viewer");
+      router.push("/admin");
+    } catch {
+      setDemoError("The dashboard demo isn't available right now. Please try again in a minute.");
+      setDemoLoading(false);
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-background text-on-surface overflow-x-hidden overflow-y-auto oracle-scroll">
-      {/* Nav */}
-      <nav className="fixed top-0 inset-x-0 z-50 bg-surface-container-low/80 backdrop-blur-xl border-b border-outline-variant/20 px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="text-xl font-black tracking-tighter text-on-surface hover:text-primary transition-colors">
-          Oracle AI
-        </Link>
-        <div className="flex items-center gap-4">
-          <button onClick={toggleTheme} className="p-2 rounded-xl text-on-surface-variant hover:text-primary transition-colors material-symbols-outlined">
-            {theme === "dark" ? "light_mode" : "dark_mode"}
-          </button>
-          <Link
-            href="/login"
-            className="flex items-center gap-2 px-4 py-2 bg-surface-container border border-outline-variant/20 rounded-xl text-sm font-bold text-on-surface hover:border-primary/40 transition-all"
-          >
-            <span className="material-symbols-outlined text-sm">admin_panel_settings</span>
-            Admin Portal
+    <div className="min-h-screen bg-background text-on-surface overflow-y-auto oracle-scroll">
+      <header className="border-b border-outline-variant">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+          <Link href="/" className="text-lg font-bold tracking-tight text-on-surface">
+            Oracle AI
           </Link>
+          <nav className="flex items-center gap-5 text-[0.95rem]">
+            <a href="#how" className="hidden sm:inline text-on-surface-variant hover:text-on-surface">
+              How it works
+            </a>
+            <Link href="/login" className="text-on-surface-variant hover:text-on-surface">
+              Sign in
+            </Link>
+          </nav>
         </div>
-      </nav>
+      </header>
 
-      {/* Hero */}
-      <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden pt-20">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-1/4 left-1/4 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
-          <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-secondary/8 rounded-full blur-[100px]" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] bg-primary/2 rounded-full blur-[140px]" />
-        </div>
-
-        <div className="relative max-w-7xl mx-auto px-8 grid lg:grid-cols-2 gap-16 items-center py-20">
-          {/* Left: copy */}
-          <div className="space-y-10">
-            <div className="inline-flex items-center gap-3 bg-surface-container-high/50 backdrop-blur-md border border-outline-variant/20 rounded-full pl-2 pr-5 py-1.5 shadow-xl">
-              <div className="bg-emerald-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full animate-pulse">LIVE</div>
-              <span className="text-[11px] font-black uppercase tracking-widest text-on-surface-variant/80">Enterprise RAG Stratum v2.4</span>
-            </div>
-
-            <div className="space-y-6">
-              <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-on-surface leading-[0.95] lg:max-w-xl">
-                Knowledge<br />
-                <span className="bg-gradient-to-r from-primary via-secondary to-primary bg-[length:200%_auto] animate-[gradient_4s_linear_infinite] bg-clip-text text-transparent italic">Perfected.</span>
-              </h1>
-              <p className="text-lg text-on-surface-variant leading-relaxed max-w-lg font-medium opacity-90">
-                Oracle transforms fragmented enterprise data into a singular, high-fidelity intelligence layer — powered by vector search and Grok-3 reasoning.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-5">
-              <button
-                onClick={() => setChatOpen(true)}
-                className="flex items-center gap-3 bg-primary text-white dark:text-zinc-950 px-8 py-4.5 rounded-2xl font-black text-base hover:brightness-110 active:scale-95 transition-all shadow-2xl shadow-primary/40 group"
-              >
-                <span className="material-symbols-outlined group-hover:rotate-12 transition-transform">auto_awesome</span>
-                Engage Assistant
-              </button>
-              <Link href="/login" className="flex items-center gap-3 bg-surface-container-low border border-outline-variant/20 px-8 py-4.5 rounded-2xl font-black text-on-surface hover:border-primary/40 transition-all active:scale-95">
-                <span className="material-symbols-outlined">admin_panel_settings</span>
-                Admin Portal
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-4 gap-6 pt-8 border-t border-outline-variant/10">
-              {stats.map((s) => (
-                <div key={s.label} className="space-y-1">
-                  <p className="text-3xl font-black text-primary tracking-tighter">{s.value}</p>
-                  <p className="text-[11px] text-on-surface-variant/50 uppercase tracking-[0.15em] font-black leading-tight">{s.label}</p>
-                </div>
-              ))}
-            </div>
+      <main>
+        <section className="max-w-6xl mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-14">
+          <div className="max-w-3xl">
+            <h1 className="text-[2.4rem] sm:text-[3.4rem] leading-[1.04] font-bold tracking-[-0.03em] text-on-surface">
+              Answers from your own documents.
+            </h1>
+            <p className="mt-5 text-lg sm:text-xl leading-relaxed text-on-surface-variant max-w-2xl">
+              Oracle reads your company&apos;s policies, price lists and manuals, then answers customers from them, in
+              the language they write in. Every answer shows the passage it came from.
+            </p>
           </div>
 
-          {/* Right: Demo chat mockup */}
-          <div className="relative perspective-[2000px] hidden lg:block">
-            <div className="absolute -inset-10 bg-gradient-to-r from-primary/30 to-secondary/30 rounded-[4rem] blur-[80px] opacity-40 animate-pulse" />
-            <div className="relative bg-surface-container-low border border-outline-variant/20 rounded-[2.5rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.5)] transform rotate-y-[-12deg] rotate-x-[5deg] hover:rotate-0 transition-all duration-700">
-              {/* Fake browser bar */}
-              <div className="bg-surface-container/80 backdrop-blur-md border-b border-outline-variant/10 px-6 py-4 flex items-center gap-3">
-                <div className="flex gap-2">
-                  <div className="w-3.5 h-3.5 rounded-full bg-red-400/80 shadow-sm" />
-                  <div className="w-3.5 h-3.5 rounded-full bg-amber-400/80 shadow-sm" />
-                  <div className="w-3.5 h-3.5 rounded-full bg-emerald-400/80 shadow-sm" />
-                </div>
-                <div className="flex-1 mx-6 bg-surface-container-highest/50 rounded-xl px-4 py-1.5 text-xs text-on-surface-variant/40 font-mono tracking-tight text-center">
-                  oracle.intelligence.stratosphere
-                </div>
+          <p className="mt-8 text-on-surface-variant">
+            Try it below. This demo answers for <strong className="text-on-surface font-semibold">Example Trading PLC</strong>, a
+            fictional building-materials distributor in Addis Ababa.
+          </p>
+
+          <div className="mt-5 grid lg:grid-cols-[300px_1fr] rounded-2xl border border-outline-variant bg-surface-container-lowest overflow-hidden">
+            {/* The documents the assistant knows */}
+            <aside className="order-2 lg:order-1 border-t lg:border-t-0 lg:border-r border-outline-variant p-5 bg-surface-container-low">
+              <h2 className="font-semibold text-on-surface">What it knows</h2>
+              <p className="text-sm text-on-surface-variant mt-1">Five documents. Nothing else.</p>
+              <ul className="mt-4 space-y-1.5">
+                {DEMO_DOCUMENTS.map((d) => {
+                  const cited = citedFiles.has(d.file);
+                  return (
+                    <li
+                      key={d.file}
+                      className={`flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-300 ${
+                        cited ? "bg-primary-container text-on-primary-container" : "text-on-surface"
+                      }`}
+                    >
+                      <span className={cited ? "text-on-primary-container" : "text-on-surface-variant"}>
+                        <DocIcon />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-medium leading-snug">{d.title}</span>
+                        <span className={`block text-sm ${cited ? "text-on-primary-container" : "text-on-surface-variant"}`}>
+                          {cited ? "Used in the last answer" : d.category}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-6 pt-5 border-t border-outline-variant">
+                <p className="text-sm text-on-surface-variant">
+                  Staff add and remove documents in the dashboard. See it with sample data:
+                </p>
+                <button
+                  type="button"
+                  onClick={openDemo}
+                  disabled={demoLoading}
+                  className="mt-3 w-full rounded-full border-[1.5px] border-on-surface px-4 py-2.5 font-semibold text-on-surface hover:bg-on-surface hover:text-surface transition-colors disabled:opacity-60"
+                >
+                  {demoLoading ? "Opening…" : "Look inside the dashboard"}
+                </button>
+                <p className="mt-2 text-xs text-on-surface-variant">Read-only. Changes are turned off.</p>
+                {demoError && (
+                  <p role="alert" className="mt-2 text-sm text-error">
+                    {demoError}
+                  </p>
+                )}
               </div>
-              {/* Demo conversation */}
-              <div className="p-8 space-y-6 bg-surface-dim/50 min-h-[420px]">
-                {DEMO_MESSAGES.slice(0, 3).map((msg, i) => (
-                  <div
-                    key={i}
-                    className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-in fade-in slide-in-from-bottom-4 duration-500`}
-                    style={{ animationDelay: `${i * 300}ms` }}
-                  >
-                    <div className={`max-w-[85%] px-5 py-3.5 rounded-[1.5rem] text-[15px] leading-relaxed shadow-lg ${
-                      msg.role === "user"
-                        ? "bg-primary text-white dark:text-zinc-950 rounded-tr-none font-bold"
-                        : "bg-surface-container-low border border-outline-variant/10 text-on-surface rounded-tl-none font-medium"
-                    }`}>
-                      {msg.content}
+            </aside>
+
+            {/* Live chat */}
+            <div className="order-1 lg:order-2 flex flex-col min-h-[460px]">
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-outline-variant">
+                <p className="font-semibold">Example Trading PLC assistant</p>
+                <p className="text-sm text-on-surface-variant" aria-live="polite">
+                  {server === "ready" && "Online"}
+                  {server === "checking" && "Connecting…"}
+                  {server === "waking" && "Waking the server, up to a minute"}
+                  {server === "down" && "Server unreachable"}
+                </p>
+              </div>
+
+              <div ref={logRef} className="flex-1 overflow-y-auto oracle-scroll px-5 py-5 space-y-5 max-h-[560px]" aria-live="polite">
+                {messages.length === 0 && (
+                  <div>
+                    <p className="text-on-surface-variant">Ask about delivery, payment, returns or opening hours. Or start with one of these:</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {STARTER_QUESTIONS.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => ask(q)}
+                          className="rounded-full border border-outline-variant bg-surface-container-low px-4 py-2 text-[0.95rem] text-on-surface hover:border-on-surface transition-colors text-left"
+                        >
+                          {q}
+                        </button>
+                      ))}
                     </div>
+                    {server === "waking" && (
+                      <p className="mt-6 text-sm text-on-surface-variant max-w-md">
+                        This demo runs on free hosting that sleeps when nobody is using it. The first answer can take up to
+                        a minute; after that it&apos;s quick.
+                      </p>
+                    )}
+                    {server === "down" && (
+                      <p className="mt-6 text-sm text-error max-w-md">
+                        The server isn&apos;t responding right now. You can still look inside the dashboard, or try again
+                        later.
+                      </p>
+                    )}
                   </div>
-                ))}
+                )}
+
+                {messages.map((m, i) =>
+                  m.role === "user" ? (
+                    <div key={i} className="flex justify-end">
+                      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary text-[var(--on-primary)] px-4 py-2.5">{m.content}</p>
+                    </div>
+                  ) : (
+                    <div key={i} className="max-w-[92%]">
+                      <div className={m.error ? "text-error" : "text-on-surface"}>
+                        <Markdown content={m.content} />
+                      </div>
+                      {m.sources && m.sources.length > 0 && (
+                        <figure className="mt-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
+                          <figcaption className="text-sm text-on-surface-variant">
+                            From <span className="font-medium text-on-surface">{DEMO_DOCUMENTS.find((d) => d.file === m.sources![0].filename)?.title || m.sources[0].filename}</span>
+                          </figcaption>
+                          <blockquote className="mt-1.5 font-serif text-[0.98rem] leading-relaxed text-on-surface">
+                            <mark className="bg-primary-container text-on-primary-container px-0.5 rounded-sm">
+                              {excerpt(m.sources[0].content)}
+                            </mark>
+                          </blockquote>
+                        </figure>
+                      )}
+                      {m.followUps && m.followUps.length > 0 && i === messages.length - 1 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {m.followUps.map((q) => (
+                            <button
+                              key={q}
+                              type="button"
+                              onClick={() => ask(q)}
+                              className="rounded-full border border-outline-variant px-3.5 py-1.5 text-sm text-on-surface hover:border-on-surface transition-colors text-left"
+                            >
+                              {q}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                )}
+                {sending && (
+                  <p className="text-on-surface-variant" role="status">
+                    {server === "ready" ? "Reading the documents…" : "Waking the server, then reading the documents…"}
+                  </p>
+                )}
               </div>
-              {/* Fake input bar */}
-              <div className="px-6 py-5 border-t border-outline-variant/10 flex gap-3 bg-surface-container/60">
-                <div className="flex-1 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl px-5 py-3 text-sm text-on-surface-variant/40 italic flex items-center justify-between">
-                  <span>Inquiring documents...</span>
-                  <span className="material-symbols-outlined text-xs animate-spin text-primary">circle_notifications</span>
-                </div>
-                <div className="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20">
-                  <span className="material-symbols-outlined text-white dark:text-zinc-950 text-xl font-bold">send</span>
-                </div>
-              </div>
-            </div>
-            {/* Verified badge */}
-            <div className="absolute bottom-6 -right-6 bg-surface-container-highest border border-outline-variant/20 text-emerald-400 text-xs font-black px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 transform hover:scale-110 transition-transform">
-              <span className="material-symbols-outlined text-base animate-pulse">verified</span> 
-              <span>SOC-2 READINESS</span>
+
+              <form onSubmit={onSubmit} className="border-t border-outline-variant p-3 flex gap-2">
+                <label htmlFor="question" className="sr-only">
+                  Your question
+                </label>
+                <input
+                  id="question"
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  maxLength={1000}
+                  autoComplete="off"
+                  placeholder="Type a question (English or Amharic)"
+                  className="flex-1 min-w-0 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-on-surface placeholder:text-on-surface-variant/80 focus:outline-none focus:border-on-surface"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !input.trim()}
+                  className="btn-primary rounded-full px-5 py-2.5 disabled:opacity-50"
+                >
+                  Ask
+                </button>
+              </form>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Tech Stack Marquee */}
-      <section className="py-12 border-y border-outline-variant/10 bg-surface-container-low/30 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-8 relative">
-          <div className="flex items-center gap-12 whitespace-nowrap animate-[marquee_40s_linear_infinite] md:justify-center">
-            {["NEXT.JS / TS", "GROK-3 CORE", "PGVECTOR", "COHERE EMBED", "BCRYPT SECURE", "SHA-256 DEDUP"].map((tech) => (
-              <span key={tech} className="text-xl font-black text-on-surface-variant/20 tracking-[0.2em]">{tech}</span>
-            ))}
+        <section id="how" className="border-t border-outline-variant">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How it works</h2>
+            <ol className="mt-8 grid gap-8 md:grid-cols-3">
+              {[
+                ["Add your documents", "Upload PDFs, Word files or text in the dashboard, or type a question and its answer directly."],
+                ["Customers ask", "A chat box on your website answers from those documents only, in the customer’s language."],
+                ["You see what they ask", "Every conversation is saved, with the passages each answer used, so you can spot gaps."],
+              ].map(([title, body], i) => (
+                <li key={title} className="grid grid-cols-[2.25rem_1fr] gap-x-4">
+                  <span className="row-span-2 grid place-items-center w-9 h-9 rounded-full border-[1.5px] border-on-surface font-semibold">
+                    {i + 1}
+                  </span>
+                  <h3 className="font-semibold text-lg">{title}</h3>
+                  <p className="mt-1 text-on-surface-variant leading-relaxed">{body}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-10 text-sm text-on-surface-variant max-w-2xl">
+              Under the hood: Cohere finds the matching passages, Google&apos;s Gemma model writes the answer, and
+              everything is stored in Postgres. When it can&apos;t find the answer in your documents, it says so instead of
+              guessing.
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Pillars Section */}
-      <section className="py-32 relative">
-        <div className="max-w-7xl mx-auto px-8">
-          <div className="grid lg:grid-cols-3 gap-12">
-            <div className="space-y-6">
-              <div className="inline-flex flex-col">
-                <h2 className="text-[12px] font-black uppercase tracking-[0.4em] text-primary mb-2">Architecture</h2>
-                <div className="h-0.5 w-12 bg-primary opacity-30" />
-              </div>
-              <h3 className="text-4xl font-black text-on-surface leading-tight tracking-tighter">Built for<br />Certainty.</h3>
-              <p className="text-on-surface-variant/80 font-medium leading-relaxed">
-                Oracle was designed from the ground up to eliminate the volatility of traditional generative AI, replacing placeholders with high-fidelity document evidence.
+        <section className="border-t border-outline-variant bg-surface-container-low">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-16 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+            <div className="max-w-xl">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Want one for your company?</h2>
+              <p className="mt-3 text-on-surface-variant leading-relaxed">
+                Oracle was built by Jaefer Kemal, a software engineer in Addis Ababa. He sets it up with your documents,
+                adds the chat box to your website and trains your staff.
               </p>
             </div>
-
-            <div className="lg:col-span-2 grid md:grid-cols-2 gap-6">
-              <div className="bg-surface-container-low border border-outline-variant/10 rounded-[2.5rem] p-10 space-y-6 hover:border-primary/30 transition-all group">
-                <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                  <span className="material-symbols-outlined text-primary text-3xl">shield_lock</span>
-                </div>
-                <div className="space-y-3">
-                  <h4 className="text-xl font-black text-on-surface">Secure by Design</h4>
-                  <p className="text-sm text-on-surface-variant leading-relaxed opacity-70 font-medium italic">
-                    Administrative credentials are never stored in plain text. Every session is unique, JWT-protected, and Bcrypt-hashed for zero-compromise security.
-                  </p>
-                </div>
-              </div>
-              <div className="bg-surface-container-low border border-outline-variant/10 rounded-[2.5rem] p-10 space-y-6 hover:border-secondary/30 transition-all group">
-                <div className="w-14 h-14 rounded-2xl bg-secondary/10 flex items-center justify-center border border-secondary/20">
-                  <span className="material-symbols-outlined text-secondary text-3xl">history_edu</span>
-                </div>
-                <div className="space-y-3">
-                  <h4 className="text-xl font-black text-on-surface">Switchable Intelligence</h4>
-                  <p className="text-sm text-on-surface-variant leading-relaxed opacity-70 font-medium italic">
-                    Hot-swap between <strong>Fast</strong>, <strong>Expert</strong>, and <strong>Thinking</strong> modes in real-time to balance speed and reasoning depth.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <a href={`${PORTFOLIO_URL}/contact`} className="btn-primary rounded-full px-6 py-3 self-start md:self-auto">
+              Talk to Jaefer
+            </a>
           </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-outline-variant">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-on-surface-variant">
+          <span>Oracle AI, a demo by Jaefer Kemal</span>
+          <a href={PORTFOLIO_URL} className="underline underline-offset-2 hover:text-on-surface">
+            Portfolio
+          </a>
+          <a href="https://github.com/Jaefer-Kemal/oracle-ai-backend" className="underline underline-offset-2 hover:text-on-surface">
+            Code on GitHub
+          </a>
         </div>
-      </section>
-
-      {/* Features Grid */}
-      <section className="py-24 bg-surface-dim relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="max-w-7xl mx-auto px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-20 border-b border-outline-variant/10 pb-12">
-            <div className="space-y-4">
-              <h2 className="text-5xl font-black text-on-surface tracking-tighter">Unified Intelligence.</h2>
-              <p className="text-on-surface-variant max-w-xl font-medium">Standardized components engineered for accuracy, traceability, and high-velocity performance.</p>
-            </div>
-            <Link href="/login" className="px-8 py-4 bg-surface-container-high border border-outline-variant/20 rounded-2xl font-black text-sm text-on-surface hover:border-primary/40 transition-all shrink-0">
-              View Specs
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {features.map((f) => (
-              <div key={f.title} className="bg-surface-container-low border border-outline-variant/10  rounded-[2.5rem] p-8 space-y-6 hover:shadow-[0_20px_40px_-15px_rgba(0,0,0,0.3)] transition-all group hover:-translate-y-2">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border shadow-inner ${f.color}`}>
-                  <span className="material-symbols-outlined text-3xl">{f.icon}</span>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="font-black text-on-surface text-lg leading-tight">{f.title}</h3>
-                  <p className="text-[13px] text-on-surface-variant/70 leading-relaxed font-medium">{f.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA section with high contrast */}
-      <section className="py-32 relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-background" />
-        <div className="relative max-w-4xl mx-auto text-center px-8 space-y-10">
-          <div className="space-y-4">
-            <h2 className="text-6xl font-black text-on-surface tracking-tighter leading-tight">Ready to deploy<br />your Stratum?</h2>
-            <p className="text-xl text-on-surface-variant/80 font-medium max-w-2xl mx-auto">Upload your documents, define your knowledge boundaries, and engage the intelligence in minutes.</p>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link href="/login" className="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-primary text-white dark:text-zinc-950 px-10 py-5 rounded-2xl font-black text-lg hover:brightness-110 active:scale-95 transition-all shadow-2xl shadow-primary/30">
-              <span className="material-symbols-outlined font-bold">rocket_launch</span>
-              Launch Console
-            </Link>
-            <button
-               onClick={() => setChatOpen(true)}
-               className="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-surface-container-high border border-outline-variant/20 px-10 py-5 rounded-2xl font-black text-lg text-on-surface hover:border-primary/40 transition-all shadow-xl"
-            >
-              <span className="material-symbols-outlined">forum</span>
-              Live Demo
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <footer className="border-t border-outline-variant/10 py-8 text-center">
-        <p className="text-xs text-on-surface-variant/40">© 2026 Oracle AI · Powered by Cohere + Grok-3 · Built for Enterprise</p>
       </footer>
-
-      {/* ── Floating Chat Bubble ── */}
-      {/* Bubble button */}
-      {!chatOpen && (
-        <button
-          onClick={() => setChatOpen(true)}
-          className="fixed bottom-6 right-6 z-50 group flex items-center gap-3 bg-gradient-to-br from-primary via-secondary to-primary bg-[length:200%_200%] animate-[gradient_4s_ease_infinite] px-5 py-4 rounded-[2rem] shadow-2xl shadow-primary/40 hover:scale-105 active:scale-95 transition-all text-white dark:text-zinc-950 font-bold text-sm"
-          style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--secondary) 50%, var(--primary) 100%)" }}
-        >
-          <span className="material-symbols-outlined text-xl">forum</span>
-          <span className="hidden sm:inline">Chat with Oracle</span>
-          <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 rounded-full animate-ping" />
-          <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 rounded-full" />
-        </button>
-      )}
-
-      {/* Chat panel */}
-      {chatOpen && (
-        <div className={`fixed z-50 bottom-6 right-6 transition-all duration-300 shadow-2xl shadow-black/30 rounded-3xl overflow-hidden border border-outline-variant/20 bg-background ${chatExpanded ? "w-[min(600px,calc(100vw-3rem))] h-[min(700px,calc(100vh-5rem))]" : "w-[min(400px,calc(100vw-3rem))] h-[min(560px,calc(100vh-5rem))]"}`}>
-          {/* Chat header */}
-          <div className="bg-gradient-to-r from-primary to-secondary px-5 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-white dark:text-zinc-950 text-lg">auto_awesome</span>
-              <div>
-                <p className="text-white dark:text-zinc-950 font-black text-sm leading-tight">Oracle Assistant</p>
-                <p className="text-white/70 dark:text-zinc-950/70 text-[10px]">Powered by Grok-3 Intelligence</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button onClick={() => setChatExpanded(!chatExpanded)} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors material-symbols-outlined text-white dark:text-zinc-950 text-sm">
-                {chatExpanded ? "close_fullscreen" : "open_in_full"}
-              </button>
-              <button onClick={() => setChatOpen(false)} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors material-symbols-outlined text-white dark:text-zinc-950 text-sm">
-                close
-              </button>
-            </div>
-          </div>
-          <iframe
-            src="/iframe/chat"
-            className="w-full border-0"
-            style={{ height: "calc(100% - 56px)" }}
-            title="Oracle Chat"
-          />
-        </div>
-      )}
     </div>
   );
 }

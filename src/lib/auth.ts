@@ -1,26 +1,51 @@
 const TOKEN_KEY = "oracle_token";
 const USER_KEY = "oracle_user";
 const EXPIRY_KEY = "oracle_token_exp";
+const ROLE_KEY = "oracle_role";
+
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return sessionStorage.getItem(TOKEN_KEY);
 }
 
-export function setToken(token: string, username: string, expiresIn: number = 3600): void {
+export type Role = "admin" | "viewer";
+
+export function setToken(token: string, username: string, expiresIn: number = 3600, role: Role = "admin"): void {
+  sessionStorage.setItem(ROLE_KEY, role);
   // Store access token in sessionStorage (tab-scoped, not persistent across tabs)
   sessionStorage.setItem(TOKEN_KEY, token);
   sessionStorage.setItem(USER_KEY, username);
   // Record expiry time
   sessionStorage.setItem(EXPIRY_KEY, String(Date.now() + expiresIn * 1000));
   // Set cookie for middleware
-  document.cookie = `oracle_token=${token}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `oracle_token=${token}; path=/; max-age=${expiresIn}; SameSite=Lax${secure}`;
+}
+
+export function getRole(): Role {
+  if (typeof window === "undefined") return "viewer";
+  return (sessionStorage.getItem(ROLE_KEY) as Role) || "admin";
+}
+
+/** True for the public demo: the dashboard is visible but nothing can be changed. */
+export function isReadOnly(): boolean {
+  return getRole() === "viewer";
+}
+
+export function getInitials(name?: string | null): string {
+  const clean = (name || "").trim();
+  if (!clean) return "A";
+  const parts = clean.split(/[\s._-]+/).filter(Boolean);
+  return (parts.length > 1 ? parts[0][0] + parts[1][0] : clean.slice(0, 2)).toUpperCase();
 }
 
 export function clearToken(): void {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   sessionStorage.removeItem(EXPIRY_KEY);
+  sessionStorage.removeItem(ROLE_KEY);
   
   // Clean up legacy localStorage if still present
   localStorage.removeItem(TOKEN_KEY);
@@ -64,7 +89,9 @@ export function authHeaders(): Record<string, string> {
 // Auto-refresh: call this at app startup and on focus
 export async function tryRefreshToken(): Promise<boolean> {
   try {
-    const res = await fetch("http://localhost:8000/auth/refresh", {
+    // The demo has no refresh token; it simply ends after an hour.
+    if (isReadOnly()) return false;
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
       method: "POST",
       credentials: "include", // sends httpOnly cookie automatically
     });
@@ -72,24 +99,13 @@ export async function tryRefreshToken(): Promise<boolean> {
     const data = await res.json();
     if (data.access_token) {
       const username = getUsername() || "admin";
-      setToken(data.access_token, username, data.expires_in);
-      // Update cookie so middleware can check it
-      document.cookie = `oracle_token=${data.access_token}; path=/; max-age=${data.expires_in}; SameSite=Lax`;
+      setToken(data.access_token, username, data.expires_in, data.role || "admin");
       return true;
     }
   } catch {}
   return false;
 }
 
-// Avatar presets
-export const AVATARS = ["🦊", "🦁", "🐺", "🐻", "🦅"];
-export function getAvatar(): string {
-  if (typeof window === "undefined") return AVATARS[0];
-  return localStorage.getItem("oracle_avatar") || AVATARS[0];
-}
-export function setAvatar(a: string): void {
-  localStorage.setItem("oracle_avatar", a);
-}
 
 // Notifications
 export interface Notification {
@@ -120,11 +136,10 @@ export function markAllRead(): void {
  */
 export function performLegacyCleanup(): void {
   if (typeof window === "undefined") return;
-  const legacyKeys = [TOKEN_KEY, USER_KEY, EXPIRY_KEY, "oracle_guest_messages", "oracle_guest_session"];
+  const legacyKeys = [TOKEN_KEY, USER_KEY, EXPIRY_KEY, "oracle_guest_messages", "oracle_guest_session", "oracle_avatar"];
   legacyKeys.forEach(k => {
     // Only remove if we find them in localStorage specifically
     if (localStorage.getItem(k)) {
-      console.log(`[Security] Purging legacy localStorage key: ${k}`);
       localStorage.removeItem(k);
     }
   });

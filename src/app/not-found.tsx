@@ -10,14 +10,14 @@ export default function NotFound() {
 
       <div className="text-center px-6 z-10 max-w-2xl">
         {/* Animated Icon */}
-        <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-surface-container border border-outline-variant/20 mb-10 group transition-all hover:border-primary/40 relative">
-           <div className="absolute inset-0 bg-primary/5 rounded-3xl blur-xl group-hover:bg-primary/10 transition-all opacity-0 group-hover:opacity-100" />
+        <div className="inline-flex items-center justify-center w-24 h-24 rounded-2xl bg-surface-container border border-outline-variant/20 mb-10 group transition-all hover:border-primary/40 relative">
+           <div className="absolute inset-0 bg-primary/5 rounded-2xl blur-xl group-hover:bg-primary/10 transition-all opacity-0 group-hover:opacity-100" />
            <span className="material-symbols-outlined text-5xl text-primary animate-in zoom-in spin-in-12 duration-1000">
             discovery_campaign
           </span>
         </div>
 
-        <h1 className="text-8xl font-black text-on-surface mb-4 tracking-tighter animate-in slide-in-from-bottom-4 duration-700">
+        <h1 className="text-8xl font-bold text-on-surface mb-4 tracking-tight animate-in slide-in-from-bottom-4 duration-700">
           404
         </h1>
         
@@ -32,14 +32,14 @@ export default function NotFound() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-in fade-in slide-in-from-bottom-10 duration-1000 delay-300">
           <Link
             href="/"
-            className="px-8 py-3.5 bg-primary text-white dark:text-zinc-950 rounded-2xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-95 shadow-lg shadow-primary/10 hover:shadow-primary/20 flex items-center gap-2 group"
+            className="px-8 py-3.5 bg-primary text-white dark:text-zinc-950 rounded-2xl font-bold text-sm transition-all hover:scale-[1.02] shadow-lg flex items-center gap-2 group"
           >
             <span className="material-symbols-outlined text-lg group-hover:-translate-x-1 transition-transform">west</span>
             Return to Nexus
           </Link>
           <Link
             href="/admin"
-            className="px-8 py-3.5 bg-surface-container border border-outline-variant/20 text-on-surface rounded-2xl font-bold text-sm transition-all hover:bg-surface-container-high active:scale-95 flex items-center gap-2"
+            className="px-8 py-3.5 bg-surface-container border border-outline-variant/20 text-on-surface rounded-2xl font-bold text-sm transition-all hover:bg-surface-container-high flex items-center gap-2"
           >
             <span className="material-symbols-outlined text-lg">admin_panel_settings</span>
             Control Center

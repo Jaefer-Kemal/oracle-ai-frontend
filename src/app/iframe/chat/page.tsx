@@ -161,11 +161,11 @@ export default function IframeChat() {
           <div className="w-7 h-7 bg-primary/10 rounded-lg flex items-center justify-center">
             <span className="material-symbols-outlined text-primary text-sm">bolt</span>
           </div>
-          <span className="font-black text-sm text-on-surface">Oracle Assistant</span>
+          <span className="font-bold text-sm text-on-surface">Oracle Assistant</span>
         </div>
         <button
           onClick={handleNew}
-          className="flex items-center gap-1 text-[10px] font-bold text-on-surface-variant hover:text-primary transition-colors px-2 py-1 rounded-lg hover:bg-primary/10"
+          className="flex items-center gap-1 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors px-2 py-1 rounded-lg hover:bg-primary/10"
         >
           <span className="material-symbols-outlined text-xs">add</span> New Chat
         </button>
@@ -199,9 +199,7 @@ export default function IframeChat() {
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-surface-container border border-outline-variant/20 rounded-xl rounded-tl-none px-3.5 py-2.5 flex gap-1">
-              {[0,1,2].map(x => <span key={x} className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{animationDelay: `${x*0.15}s`}} />)}
-            </div>
+            <p className="text-on-surface-variant px-1" role="status">Reading the documents…</p>
           </div>
         )}
         <div ref={scrollRef} />
@@ -220,7 +218,7 @@ export default function IframeChat() {
         <button
           onClick={() => handleSend()}
           disabled={loading || !input.trim()}
-          className="px-3.5 py-2.5 bg-primary text-white dark:text-zinc-950 rounded-xl hover:brightness-110 active:scale-95 transition-all disabled:opacity-40"
+          className="px-3.5 py-2.5 bg-primary text-white dark:text-zinc-950 rounded-xl hover:brightness-110 transition-all disabled:opacity-40"
         >
           <span className="material-symbols-outlined text-sm">send</span>
         </button>

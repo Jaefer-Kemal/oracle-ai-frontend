@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { clearToken, getUsername, getAvatar } from "@/lib/auth";
+import { clearToken, getUsername, getInitials, isReadOnly } from "@/lib/auth";
 
 function SidebarContent() {
   const pathname = usePathname();
@@ -52,16 +52,16 @@ function SidebarContent() {
 
   const adminNav = [
     { id: "overview", label: "Overview", icon: "dashboard", href: "/admin" },
-    { id: "docs", label: "Repository", icon: "description", href: "/admin?tab=docs" },
-    { id: "ingest", label: "Ingestion", icon: "upload_file", href: "/admin?tab=ingest" },
-    { id: "audit", label: "Audit Logs", icon: "history_edu", href: "/admin?tab=audit" },
+    { id: "docs", label: "Documents", icon: "description", href: "/admin?tab=docs" },
+    { id: "ingest", label: "Add knowledge", icon: "upload_file", href: "/admin?tab=ingest" },
+    { id: "audit", label: "Conversations", icon: "history_edu", href: "/admin?tab=audit" },
     { id: "trash", label: "Trash", icon: "delete_sweep", href: "/admin?tab=trash" },
-    { id: "config", label: "System", icon: "settings_input_component", href: "/admin?tab=config" },
+    { id: "config", label: "Settings", icon: "settings", href: "/admin?tab=config" },
   ];
 
   const mainNavOnMobile = [
-    { label: "Knowledge", href: "/admin/chat", icon: "forum" },
-    { label: "Console", href: "/admin", icon: "terminal" },
+    { label: "Test chat", href: "/admin/chat", icon: "forum" },
+    { label: "Dashboard", href: "/admin", icon: "terminal" },
     { label: "Docs", href: "/admin/docs", icon: "menu_book" },
   ];
 
@@ -83,12 +83,12 @@ function SidebarContent() {
           <div className="w-8 h-8 bg-primary-container rounded-xl flex items-center justify-center shadow-lg shadow-primary-container/20">
             <span className="material-symbols-outlined text-on-primary-container text-lg leading-none">auto_awesome</span>
           </div>
-          <h2 className="text-base font-black nav-text leading-tight tracking-tighter">Oracle AI</h2>
+          <h2 className="text-base font-bold nav-text leading-tight tracking-tight">Oracle AI</h2>
         </div>
 
         <nav className="flex-1 px-4 overflow-y-auto oracle-scroll space-y-1">
           <div className="oracle-mobile-only space-y-1 mb-6 border-b shell-border pb-4 w-full">
-            <p className="px-4 text-[10px] nav-text-muted uppercase tracking-widest font-black mb-2">Navigation</p>
+            <p className="px-4 text-xs nav-text-muted font-bold mb-2">Navigation</p>
             {mainNavOnMobile.map((item) => (
               <Link
                 key={item.label}
@@ -137,12 +137,12 @@ function SidebarContent() {
                 </Link>
               )}
 
-              <p className="px-4 text-[10px] nav-text-muted uppercase tracking-widest font-black mb-3 mt-2">Recent Conversations</p>
+              <p className="px-4 text-xs nav-text-muted font-bold mb-3 mt-2">Recent Conversations</p>
               <div className="space-y-1">
                 {sessions.length === 0 ? (
                   <div className="px-4 py-6 text-center">
                     <span className="material-symbols-outlined text-2xl text-on-surface-variant/20 block mb-1">chat_bubble_outline</span>
-                    <p className="text-[11px] text-on-surface-variant/40">No conversations yet</p>
+                    <p className="text-xs text-on-surface-variant/40">No conversations yet</p>
                   </div>
                 ) : sessions.slice(0, 10).map((session) => {
                   const isActive = searchParams.get("session") === session.id;
@@ -169,7 +169,7 @@ function SidebarContent() {
         <div className="px-4 mt-4">
           <button
             onClick={handleNewChat}
-            className="w-full py-3 bg-primary-container text-on-primary-container text-sm font-bold rounded-xl hover:brightness-110 shadow-lg shadow-primary-container/20 transition-all flex items-center justify-center gap-2 active:scale-95"
+            className="w-full py-3 bg-primary-container text-on-primary-container text-sm font-bold rounded-xl hover:brightness-110 shadow-lg shadow-primary-container/20 transition-all flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-sm">add</span>
             <span>New Chat</span>
@@ -188,12 +188,12 @@ function SidebarContent() {
           
           <div className="oracle-mobile-only pt-4 mt-4 border-t shell-border space-y-1 w-full">
             <div className="flex items-center gap-3 px-4 py-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-xl border border-primary/20">
-                {getAvatar()}
+              <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-sm font-semibold border shell-border">
+                {getInitials(getUsername())}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-on-surface truncate">{getUsername() || "Admin"}</p>
-                <p className="text-[10px] text-on-surface-variant/60">Administrator</p>
+                <p className="text-xs text-on-surface-variant">{isReadOnly() ? "Read-only demo" : "Administrator"}</p>
               </div>
             </div>
             <button 

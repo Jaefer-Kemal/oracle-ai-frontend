@@ -3,7 +3,6 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
@@ -16,7 +15,6 @@ export default function Markdown({ content }: MarkdownProps) {
     <div className="prose prose-sm dark:prose-invert max-w-none oracle-markdown">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw]}
         components={{
           code({ node, inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || "");
@@ -25,7 +23,7 @@ export default function Markdown({ content }: MarkdownProps) {
                 <div className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 transition-opacity">
                    <button 
                      onClick={() => navigator.clipboard.writeText(String(children).replace(/\n$/, ''))}
-                     className="p-1.5 rounded-lg bg-surface-container-high border border-outline-variant/30 text-on-surface-variant hover:text-primary transition-all active:scale-95"
+                     className="p-1.5 rounded-lg bg-surface-container-high border border-outline-variant/30 text-on-surface-variant hover:text-primary transition-all"
                      title="Copy code"
                    >
                      <span className="material-symbols-outlined text-sm">content_copy</span>
@@ -35,7 +33,7 @@ export default function Markdown({ content }: MarkdownProps) {
                   style={oneDark}
                   language={match[1]}
                   PreTag="div"
-                  className="rounded-xl !bg-zinc-950 !mt-0 !mb-0 border border-outline-variant/20 shadow-2xl"
+                  className="rounded-xl !bg-zinc-950 !mt-0 !mb-0 border border-outline-variant/20 shadow-sm"
                   {...props}
                 >
                   {String(children).replace(/\n$/, "")}
@@ -54,14 +52,14 @@ export default function Markdown({ content }: MarkdownProps) {
             return <thead className="bg-surface-container-high border-b border-outline-variant/20">{children}</thead>;
           },
           th({ children }) {
-            return <th className="px-4 py-3 text-left font-black tracking-tight text-on-surface uppercase text-[10px]">{children}</th>;
+            return <th className="px-4 py-3 text-left font-bold tracking-tight text-on-surface text-xs">{children}</th>;
           },
           td({ children }) {
             return <td className="px-4 py-3 border-b border-outline-variant/10 text-on-surface-variant">{children}</td>;
           },
-          h1: ({ children }) => <h1 className="text-xl font-black mt-6 mb-4">{children}</h1>,
-          h2: ({ children }) => <h2 className="text-lg font-black mt-5 mb-3">{children}</h2>,
-          h3: ({ children }) => <h3 className="text-base font-black mt-4 mb-2">{children}</h3>,
+          h1: ({ children }) => <h1 className="text-xl font-bold mt-6 mb-4">{children}</h1>,
+          h2: ({ children }) => <h2 className="text-lg font-bold mt-5 mb-3">{children}</h2>,
+          h3: ({ children }) => <h3 className="text-base font-bold mt-4 mb-2">{children}</h3>,
           p: ({ children }) => <p className="mb-4 leading-relaxed last:mb-0">{children}</p>,
         }}
       >
