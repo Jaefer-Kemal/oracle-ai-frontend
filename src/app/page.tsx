@@ -18,10 +18,13 @@ const DEMO_DOCUMENTS = [
   { file: "branches-hours.md", title: "Showroom and opening hours", category: "Locations" },
 ];
 
+// Shown until the server answers with the starter questions saved in Settings.
 const STARTER_QUESTIONS = [
-  "How long does delivery to Hawassa take?",
-  "Can I return paint I didn't use?",
-  "Do you accept Telebirr?",
+  "How long does delivery take?",
+  "Which payment methods do you accept?",
+  "Can I return items I didn't use?",
+  "Where is your showroom and when is it open?",
+  "How do I open a business account?",
 ];
 
 interface Source {
@@ -64,6 +67,7 @@ export default function HomePage() {
   const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState("");
+  const [starters, setStarters] = useState<string[]>(STARTER_QUESTIONS);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -74,7 +78,19 @@ export default function HomePage() {
     const controller = new AbortController();
     const giveUp = setTimeout(() => controller.abort(), 90000);
     fetch(`${API_BASE}/health`, { signal: controller.signal })
-      .then((r) => !cancelled && setServer(r.ok ? "ready" : "down"))
+      .then((r) => {
+        if (cancelled) return;
+        setServer(r.ok ? "ready" : "down");
+        if (r.ok) {
+          api
+            .getSuggestions()
+            .then((d) => {
+              const list = Array.isArray(d?.suggestions) ? d.suggestions.filter((q: unknown) => typeof q === "string") : [];
+              if (!cancelled && list.length) setStarters(list.slice(0, 5));
+            })
+            .catch(() => {});
+        }
+      })
       .catch(() => !cancelled && setServer("down"))
       .finally(() => {
         clearTimeout(slow);
@@ -115,7 +131,7 @@ export default function HomePage() {
           role: "assistant",
           content: res.answer || "No answer came back. Please try again.",
           sources: res.sources || [],
-          followUps: (res.follow_ups || []).slice(0, 3),
+          followUps: (res.follow_ups || []).slice(0, 5),
           error: Boolean(res.error),
         },
       ]);
@@ -250,7 +266,7 @@ export default function HomePage() {
                   <div>
                     <p className="text-on-surface-variant">Ask about delivery, payment, returns or opening hours. Or start with one of these:</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      {STARTER_QUESTIONS.map((q) => (
+                      {starters.map((q) => (
                         <button
                           key={q}
                           type="button"
