@@ -13,9 +13,9 @@ const PORTFOLIO_URL = process.env.NEXT_PUBLIC_PORTFOLIO_URL || "https://jaeferke
 const DEMO_DOCUMENTS = [
   { file: "company-overview.md", title: "Company overview", category: "Company" },
   { file: "delivery.md", title: "Delivery and pickup", category: "Delivery" },
-  { file: "payment.md", title: "Payment and pricing", category: "Payment" },
+  { file: "price-list-2026.pdf", title: "Price list and payment terms", category: "Payment" },
   { file: "returns-warranty.md", title: "Returns and warranty", category: "Returns" },
-  { file: "branches-hours.md", title: "Showroom and opening hours", category: "Locations" },
+  { file: "showroom-hours.txt", title: "Showroom and opening hours", category: "Locations" },
 ];
 
 // Shown until the server answers with the starter questions saved in Settings.
@@ -204,7 +204,7 @@ export default function HomePage() {
             {/* The documents the assistant knows */}
             <aside className="order-2 lg:order-1 border-t lg:border-t-0 lg:border-r border-outline-variant p-5 bg-surface-container-low">
               <h2 className="font-semibold text-on-surface">What it knows</h2>
-              <p className="text-sm text-on-surface-variant mt-1">Five documents. Nothing else.</p>
+              <p className="text-sm text-on-surface-variant mt-1">Five files: Markdown, PDF and plain text. Nothing else.</p>
               <ul className="mt-4 space-y-1.5">
                 {DEMO_DOCUMENTS.map((d) => {
                   const cited = citedFiles.has(d.file);
@@ -221,7 +221,7 @@ export default function HomePage() {
                       <span className="min-w-0">
                         <span className="block font-medium leading-snug">{d.title}</span>
                         <span className={`block text-sm ${cited ? "text-on-primary-container" : "text-on-surface-variant"}`}>
-                          {cited ? "Used in the last answer" : d.category}
+                          {cited ? "Used in the last answer" : d.file}
                         </span>
                       </span>
                     </li>
