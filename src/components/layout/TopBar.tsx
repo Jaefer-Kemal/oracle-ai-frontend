@@ -67,19 +67,13 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const navItems = [
-    { label: "Test chat", href: "/admin/chat", active: pathname.includes("/admin/chat") || pathname === "/chat" },
-    { label: "Dashboard", href: "/admin", active: pathname === "/admin" || pathname.startsWith("/admin?") },
-    { label: "Docs", href: "/admin/docs", active: pathname.includes("/admin/docs") },
-    { label: "Help", href: "/admin/help", active: pathname.includes("/admin/help") },
-  ];
 
   if (!mounted) return null;
 
   const loggedIn = isLoggedIn();
 
   return (
-    <header className={`nav-shell fixed top-0 right-0 z-50 border-b shell-border flex justify-between items-center px-4 md:px-6 h-16 shadow-[0_4px_30px_rgba(0,0,0,0.06)] transition-all duration-300 ${noSidebar ? "left-0" : "left-[var(--topbar-left)]"}`}>
+    <header className={`nav-shell fixed top-0 right-0 z-50 border-b shell-border flex justify-between items-center px-4 md:px-6 h-16 ${noSidebar ? "left-0" : "left-[var(--topbar-left)]"}`}>
       {/* Left: brand + nav */}
       <div className="flex items-center gap-3 md:gap-4 shrink-0">
         {/* Hamburger (Mobile/Tablet only) */}
@@ -98,38 +92,24 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
         >
           Oracle AI
         </Link>
-        {loggedIn && (
-          <nav className="hidden lg:flex items-center gap-5 h-full">
-            {navItems.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`text-sm font-semibold transition-all pb-0.5 ${
-                  item.active ? "text-primary border-b-2 border-primary" : "nav-text-muted hover:text-on-surface"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        )}
       </div>
 
       {/* Right: actions */}
       <div className="flex items-center gap-2">
-        {/* Home / Public Link */}
-        <Link
+        {/* Home / Public Link (admin pages have it in the sidebar) */}
+        {noSidebar && <Link
           href="/"
           title="Return to Homepage"
           className="p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon material-symbols-outlined"
         >
           home
-        </Link>
+        </Link>}
         {/* Theme toggle */}
         <button
           onClick={toggleTheme}
-          title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          className="p-2.5 bg-surface-container-high/60 hover:bg-primary/10 border shell-border transition-all rounded-xl text-primary material-symbols-outlined"
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          className="p-2.5 nav-hover border shell-border transition-colors rounded-xl nav-icon material-symbols-outlined"
         >
           {theme === "dark" ? "light_mode" : "dark_mode"}
         </button>
@@ -140,11 +120,12 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
             <div ref={notifRef} className="relative">
               <button
                 onClick={openNotifications}
+                aria-label="Notifications"
                 className="relative p-2.5 nav-hover border shell-border transition-all rounded-xl nav-icon material-symbols-outlined"
               >
                 notifications
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full animate-pulse" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full" />
                 )}
               </button>
 
@@ -176,8 +157,8 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
               )}
             </div>
 
-            {/* Profile / Avatar */}
-            <div ref={profileRef} className="relative">
+            {/* Profile / Avatar (admin pages show the account in the sidebar) */}
+            {noSidebar && <div ref={profileRef} className="relative">
               <button
                 onClick={() => { setShowProfile(!showProfile); setShowNotifications(false); }}
                 aria-label="Account menu"
@@ -212,7 +193,7 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
           </>
         )}
 

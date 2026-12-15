@@ -23,6 +23,7 @@
   --color-surface-bright: var(--surface-bright);
   
   --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --color-primary-container: var(--primary-container);
   --color-on-primary-container: var(--on-primary-container);
   --color-inverse-primary: var(--inverse-primary);
@@ -53,6 +54,10 @@
   --color-nav-hover-bg: var(--nav-hover-bg);
   --color-nav-icon: var(--nav-icon);
   --color-shell-border: var(--shell-border);
+  --color-rail: var(--rail);
+  --color-rail-text: var(--rail-text);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-hover: var(--rail-hover);
 }
 
 @layer base {
@@ -102,11 +107,21 @@
     --scroll-thumb: rgba(111, 122, 140, 0.35);
     --scroll-thumb-hover: rgba(23, 32, 51, 0.45);
 
+    /* Admin rail: the shell is ink, the active item is marked with the highlighter */
+    --rail: #172033;
+    --rail-text: #eef1f6;
+    --rail-muted: #a9b3c4;
+    --rail-hover: rgba(255, 255, 255, 0.07);
+
     --sidebar-width: 256px;
     --topbar-left: 256px;
   }
 
   .dark {
+    --rail: #0a0e15;
+    --rail-text: #e7ebf2;
+    --rail-muted: #97a1b3;
+    --rail-hover: rgba(255, 255, 255, 0.06);
     /* === DARK THEME: night ink, highlighter as the action color === */
     --background: #0f141c;
     --on-background: #e6eaf0;
