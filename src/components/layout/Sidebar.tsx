@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { API_BASE, clearToken, getInitials, getUsername, isReadOnly } from "@/lib/auth";
 
 const ADMIN_NAV = [
-  { id: "overview", label: "Overview", icon: "space_dashboard", href: "/admin" },
+  { id: "overview", label: "Overview", icon: "space_dashboard", href: "/admin?tab=overview" },
   { id: "docs", label: "Documents", icon: "description", href: "/admin?tab=docs" },
   { id: "ingest", label: "Add knowledge", icon: "note_add", href: "/admin?tab=ingest" },
   { id: "audit", label: "Conversations", icon: "forum", href: "/admin?tab=audit" },
@@ -92,9 +92,13 @@ function SidebarContent() {
           isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <Link href="/admin" className="flex items-center gap-2.5 px-5 pb-6 pt-5">
+        <Link href="/admin?tab=overview" className="flex items-center gap-2.5 px-5 pb-6 pt-5">
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
-            <span className="material-symbols-outlined text-[20px] leading-none">format_quote</span>
+            {/* Lines of text with one highlighted: the product in one mark */}
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M3 5.5h14M3 14.5h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.55" />
+              <rect x="2" y="8" width="16" height="4" rx="1" fill="#fff1b8" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
           </span>
           <span className="text-base font-semibold">Oracle AI</span>
         </Link>
