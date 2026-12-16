@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/hanken-grotesk";
+import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/noto-sans-ethiopic";
 import "@fontsource-variable/literata";
 import SecurityProvider from "@/components/providers/SecurityProvider";
 import "./globals.css";
@@ -21,9 +22,10 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
       <head>
+        {/* Only the icons the app uses (about 10 KB instead of the 1 MB full set). Add a name here when you use a new icon. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=account_circle,add,arrow_back,chat,check_circle,chevron_left,chevron_right,close,content_copy,dark_mode,delete,delete_forever,description,error,expand_less,expand_more,format_quote,forum,help,home,info,light_mode,login,logout,menu,menu_book,note_add,notifications,notifications_none,person,public,refresh,restore_from_trash,search,search_off,send,settings,space_dashboard,tune,visibility,warning&display=block"
           rel="stylesheet"
         />
       </head>

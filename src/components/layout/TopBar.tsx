@@ -198,9 +198,9 @@ export default function TopBar({ noSidebar = false }: { noSidebar?: boolean }) {
         )}
 
         {!loggedIn && (
-          <Link href="/login" className="flex items-center gap-2 px-4 py-2 bg-primary text-white dark:text-zinc-950 rounded-xl text-sm font-bold hover:brightness-110 transition-all">
+          <Link href="/login" className="btn-primary flex items-center gap-2 px-4 min-h-11 rounded-xl text-sm">
             <span className="material-symbols-outlined text-sm">login</span>
-            Admin Login
+            Sign in
           </Link>
         )}
       </div>

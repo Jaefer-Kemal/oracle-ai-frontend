@@ -1,216 +1,126 @@
-(function() {
-  // Gracefully find the script instance that initiated this embed
-  const scripts = document.getElementsByTagName('script');
-  let currentScript = scripts[scripts.length - 1]; // Fallback
-  for(let i = 0; i < scripts.length; i++) {
-    if(scripts[i].src && scripts[i].src.includes('embed.js')) {
-      currentScript = scripts[i];
+/*
+ * Oracle AI chat widget.
+ *
+ * <script src="https://YOUR-ORACLE-SITE/embed.js"
+ *         data-primary-color="#1E473B"   button and chat colour (6-digit hex)
+ *         data-position="bottom-right"   or bottom-left
+ *         data-size="standard"           slim | standard | wide
+ *         data-title="Ask us"            name shown in the chat header
+ *         async></script>
+ */
+(function () {
+  if (window.__oracleWidgetLoaded) return;
+
+  var script = document.currentScript;
+  if (!script) {
+    var all = document.getElementsByTagName('script');
+    for (var i = all.length - 1; i >= 0; i--) {
+      if (all[i].src && all[i].src.indexOf('embed.js') !== -1) { script = all[i]; break; }
     }
   }
+  if (!script || !script.src) return;
 
-  // Configured Parameters (or defaults)
-  let origin = 'http://localhost:3000';
-  if (currentScript && currentScript.src) {
-    try {
-      const scriptUrl = new URL(currentScript.src);
-      origin = scriptUrl.origin;
-    } catch (e) {
-      // Fallback if URL parsing fails
-    }
+  var origin;
+  try { origin = new URL(script.src).origin; } catch (e) { return; }
+  window.__oracleWidgetLoaded = true;
+
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var color = script.getAttribute('data-primary-color') || '#1E473B';
+  if (!HEX.test(color)) color = '#1E473B';
+  var position = script.getAttribute('data-position') === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+  var sizeName = script.getAttribute('data-size') || 'standard';
+  var title = (script.getAttribute('data-title') || 'Ask us').slice(0, 40);
+  var baseUrl = script.getAttribute('data-chat-url') || origin + '/iframe/chat';
+
+  var SIZES = { slim: [340, 500], standard: [400, 620], wide: [560, 720] };
+  var size = SIZES[sizeName] || SIZES.standard;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Text colour that stays readable on the chosen button colour.
+  function inkFor(hex) {
+    var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#15231e' : '#ffffff';
   }
 
-  const chatUrl = currentScript.getAttribute('data-chat-url') || `${origin}/iframe/chat`;
-  const primaryColor = currentScript.getAttribute('data-primary-color') || '#18181b';
-  const position = currentScript.getAttribute('data-position') || 'bottom-right';
-  const presetSize = currentScript.getAttribute('data-size') || 'standard'; // slim | standard | wide
+  var side = position === 'bottom-left' ? 'left' : 'right';
+  var host = document.createElement('div');
+  host.setAttribute('data-oracle-widget', '');
+  host.style.cssText = 'position:fixed;bottom:20px;' + side + ':20px;z-index:2147483000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;';
 
-  const LS_SIZE_KEY = 'oracle_widget_custom_size';
-  let isOpen = false;
+  var style = document.createElement('style');
+  style.textContent =
+    '[data-oracle-widget] button:focus-visible{outline:3px solid ' + color + ';outline-offset:3px;box-shadow:0 0 0 6px #ffffff;}' +
+    '@media (prefers-reduced-motion:reduce){[data-oracle-widget] *{transition:none !important;}}';
+  document.head.appendChild(style);
 
-  // Outer Wrapper
-  const container = document.createElement('div');
-  container.style.position = 'fixed';
-  container.style.zIndex = '2147483647';
-  container.style.fontFamily = 'system-ui, -apple-system, sans-serif';
-  
-  if (position === 'bottom-left') {
-    container.style.bottom = '24px';
-    container.style.left = '24px';
-  } else {
-    container.style.bottom = '24px';
-    container.style.right = '24px';
+  var panel = document.createElement('div');
+  panel.id = 'oracle-widget-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', title);
+  panel.style.cssText =
+    'position:absolute;bottom:76px;' + side + ':0;background:#ffffff;border-radius:16px;overflow:hidden;' +
+    'box-shadow:0 18px 40px -12px rgba(0,0,0,0.35);visibility:hidden;opacity:0;' +
+    'transform:translateY(12px);transition:' + (reduceMotion ? 'none' : 'opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s') + ';';
+
+  function fit() {
+    var w = Math.min(size[0], window.innerWidth - 40);
+    var h = Math.min(size[1], window.innerHeight - 110);
+    panel.style.width = w + 'px';
+    panel.style.height = h + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  var iframe = null;
+  function ensureFrame() {
+    if (iframe) return;
+    iframe = document.createElement('iframe');
+    var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
+    iframe.src = baseUrl + sep + 'color=' + encodeURIComponent(color) + '&title=' + encodeURIComponent(title);
+    iframe.title = title;
+    iframe.setAttribute('allow', 'clipboard-write');
+    iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#ffffff;';
+    panel.appendChild(iframe);
   }
 
-  // Iframe Container Element
-  const iframeContainer = document.createElement('div');
-  iframeContainer.style.position = 'absolute';
-  iframeContainer.style.bottom = '84px';
-  iframeContainer.style.transition = 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
-  
-  if (position === 'bottom-left') {
-    iframeContainer.style.left = '0';
-    iframeContainer.style.transformOrigin = 'bottom left';
-  } else {
-    iframeContainer.style.right = '0';
-    iframeContainer.style.transformOrigin = 'bottom right';
-  }
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Open chat: ' + title);
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', panel.id);
+  button.style.cssText =
+    'width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' +
+    'background:' + color + ';color:' + inkFor(color) + ';box-shadow:0 8px 20px -6px rgba(0,0,0,0.4);' +
+    'transition:' + (reduceMotion ? 'none' : 'transform .2s ease-out') + ';';
 
-  // Dimension Calculation Logic
-  const getPresetDimensions = () => {
-    const isMobile = window.innerWidth <= 640;
-    if (isMobile) {
-      return { width: window.innerWidth - 48, height: window.innerHeight - 140 };
-    }
-    
-    // Check for user-persisted manual size first
-    const saved = localStorage.getItem(LS_SIZE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {}
-    }
-
-    // Fallback to presets
-    switch(presetSize) {
-      case 'slim': return { width: 340, height: 500 };
-      case 'wide': return { width: 600, height: 750 };
-      default: return { width: 420, height: 650 }; // standard
-    }
-  };
-
-  const updateDimensions = (w, h) => {
-    iframeContainer.style.width = w + 'px';
-    iframeContainer.style.height = h + 'px';
-  };
-
-  const dims = getPresetDimensions();
-  updateDimensions(dims.width, dims.height);
-
-  // Resize Handle (Top-Left corner of container)
-  const resizer = document.createElement('div');
-  resizer.style.position = 'absolute';
-  resizer.style.top = '0';
-  resizer.style.left = '0';
-  resizer.style.width = '32px';
-  resizer.style.height = '32px';
-  resizer.style.cursor = 'nwse-resize';
-  resizer.style.zIndex = '1000';
-  resizer.style.display = 'flex';
-  resizer.style.alignItems = 'center';
-  resizer.style.justifyContent = 'center';
-  resizer.style.color = 'rgba(0,0,0,0.1)';
-  resizer.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>`;
-  
-  // Dragging logic
-  let isResizing = false;
-  resizer.onmousedown = (e) => {
-    e.preventDefault();
-    isResizing = true;
-    iframeContainer.style.transition = 'none'; // Disable animations during active drag
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const startW = parseInt(getComputedStyle(iframeContainer).width, 10);
-    const startH = parseInt(getComputedStyle(iframeContainer).height, 10);
-
-    const onMouseMove = (moveE) => {
-      if (!isResizing) return;
-      // Because it's anchored at the bottom-right, moving mouse left/up increases size
-      const deltaX = startX - moveE.clientX;
-      const deltaY = startY - moveE.clientY;
-      
-      const newW = Math.max(300, startW + deltaX);
-      const newH = Math.max(400, startH + deltaY);
-      
-      updateDimensions(newW, newH);
-    };
-
-    const onMouseUp = () => {
-      isResizing = false;
-      iframeContainer.style.transition = 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
-      localStorage.setItem(LS_SIZE_KEY, JSON.stringify({
-        width: parseInt(iframeContainer.style.width, 10),
-        height: parseInt(iframeContainer.style.height, 10)
-      }));
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  };
-  iframeContainer.appendChild(resizer);
-
-
-  // Premium Aesthetics for Container
-  iframeContainer.style.backgroundColor = '#ffffff';
-  iframeContainer.style.borderRadius = '24px';
-  iframeContainer.style.boxShadow = '0 25px 50px -12px rgba(0,0,0,0.25), 0 0 20px rgba(0,0,0,0.05)';
-  iframeContainer.style.overflow = 'hidden';
-  iframeContainer.style.opacity = '0';
-  iframeContainer.style.transform = 'scale(0.95) translateY(20px)';
-  iframeContainer.style.pointerEvents = 'none';
-
-  // The actual Next.js Iframe
-  const iframe = document.createElement('iframe');
-  iframe.src = chatUrl;
-  iframe.style.width = '100%';
-  iframe.style.height = '100%';
-  iframe.style.border = 'none';
-  iframe.style.borderRadius = '24px';
-  iframe.style.backgroundColor = 'transparent';
-  iframe.setAttribute('title', 'Oracle AI Assistant');
-  iframe.setAttribute('allow', 'clipboard-write');
-  iframeContainer.appendChild(iframe);
-
-  // Floating Action Button (FAB)
-  const button = document.createElement('button');
-  button.style.position = 'absolute';
-  button.style.bottom = '0';
-  button.style.right = (position === 'bottom-right') ? '0' : 'auto';
-  button.style.left = (position === 'bottom-left') ? '0' : 'auto';
-  
-  button.style.width = '64px';
-  button.style.height = '64px';
-  button.style.borderRadius = '50%';
-  button.style.backgroundColor = primaryColor;
-  button.style.color = '#ffffff';
-  button.style.border = 'none';
-  button.style.cursor = 'pointer';
-  button.style.display = 'flex';
-  button.style.alignItems = 'center';
-  button.style.justifyContent = 'center';
-  button.style.boxShadow = '0 10px 25px -5px rgba(0,0,0,0.3)';
-  button.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s';
-  button.style.outline = 'none';
-  
-  const chatIcon = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M12 11h.01"/><path d="M8 11h.01"/><path d="M16 11h.01"/></svg>`;
-  const closeIcon = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-
+  var chatIcon = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  var closeIcon = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   button.innerHTML = chatIcon;
-  button.onmouseover = () => { button.style.transform = 'scale(1.05)'; button.style.boxShadow = '0 12px 30px -5px rgba(0,0,0,0.4)'; };
-  button.onmouseout = () => { button.style.transform = 'scale(1)'; button.style.boxShadow = '0 10px 25px -5px rgba(0,0,0,0.3)'; };
+  button.addEventListener('mouseenter', function () { button.style.transform = 'scale(1.06)'; });
+  button.addEventListener('mouseleave', function () { button.style.transform = 'scale(1)'; });
 
-  button.onclick = () => {
-    isOpen = !isOpen;
-    if (isOpen) {
-      iframeContainer.style.opacity = '1';
-      iframeContainer.style.transform = 'scale(1) translateY(0)';
-      iframeContainer.style.pointerEvents = 'all';
-      button.innerHTML = closeIcon;
-    } else {
-      iframeContainer.style.opacity = '0';
-      iframeContainer.style.transform = 'scale(0.95) translateY(20px)';
-      iframeContainer.style.pointerEvents = 'none';
-      button.innerHTML = chatIcon;
-    }
-  };
-
-  container.appendChild(iframeContainer);
-  container.appendChild(button);
-  
-  if (document.body) {
-    document.body.appendChild(container);
-  } else {
-    document.addEventListener('DOMContentLoaded', () => { document.body.appendChild(container); });
+  var open = false;
+  function setOpen(next) {
+    open = next;
+    if (open) ensureFrame();
+    panel.style.transition = reduceMotion ? 'none' : (open
+      ? 'opacity .22s ease-out,transform .22s ease-out,visibility 0s'
+      : 'opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s');
+    panel.style.visibility = open ? 'visible' : 'hidden';
+    panel.style.opacity = open ? '1' : '0';
+    panel.style.transform = open ? 'translateY(0)' : 'translateY(12px)';
+    button.innerHTML = open ? closeIcon : chatIcon;
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    button.setAttribute('aria-label', (open ? 'Close chat: ' : 'Open chat: ') + title);
   }
+
+  button.addEventListener('click', function () { setOpen(!open); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && open) { setOpen(false); button.focus(); }
+  });
+
+  host.appendChild(panel);
+  host.appendChild(button);
+  function mount() { document.body.appendChild(host); }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();

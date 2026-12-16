@@ -4,6 +4,7 @@
 // buttons, panels, filters and table chrome.
 
 import React from "react";
+import { isReadOnly } from "@/lib/auth";
 
 type ButtonVariant = "primary" | "secondary" | "danger" | "quiet";
 
@@ -14,16 +15,28 @@ const buttonStyles: Record<ButtonVariant, string> = {
   quiet: "text-on-surface-variant hover:text-on-surface hover:bg-surface-container",
 };
 
+const WRITE_ICONS = ["delete", "delete_forever", "restore_from_trash"];
+
+/** A button that changes data is switched off in the read-only demo. Pass `write` to mark one that isn't obvious. */
 export function Button({
   variant = "secondary",
   icon,
   className = "",
   children,
+  write,
+  disabled,
+  title,
   ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; icon?: string }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; icon?: string; write?: boolean }) {
+  const [demo, setDemo] = React.useState(false);
+  React.useEffect(() => setDemo(isReadOnly()), []);
+  const changesData = write ?? (variant === "danger" || (icon ? WRITE_ICONS.includes(icon) : false));
+  const locked = demo && changesData;
   return (
     <button
       {...rest}
+      disabled={disabled || locked}
+      title={locked ? "Read-only demo: changes are turned off" : title}
       className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${buttonStyles[variant]} ${className}`}
     >
       {icon && <Icon name={icon} className="text-[18px]" />}

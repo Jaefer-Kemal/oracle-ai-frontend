@@ -8,7 +8,7 @@ import Modal from "@/components/ui/Modal";
 import Skeleton from "@/components/ui/Skeleton";
 import { Button, EmptyState, Icon, KindTag, Pagination, Panel, SearchInput, Segmented, cell, formatDate, formatDateTime, inputClass, tableHead } from "@/components/admin/ui";
 import { api, READ_ONLY_MESSAGE } from "@/lib/api";
-import { isLoggedIn, addNotification, tryRefreshToken, isReadOnly, getToken, API_BASE } from "@/lib/auth";
+import { isLoggedIn, clearToken, addNotification, tryRefreshToken, isReadOnly, getToken, API_BASE } from "@/lib/auth";
 
 /** Message to show when an action fails. Read-only demo visitors get a clear explanation. */
 function failureText(err: unknown, fallback: string): string {
@@ -29,7 +29,11 @@ function DashboardContent() {
     if (!isLoggedIn()) {
       // Try to refresh - if refresh token (httpOnly cookie) is valid, we get a new access token
       tryRefreshToken().then((ok) => {
-        if (!ok) router.replace("/login");
+        if (!ok) {
+          // A leftover cookie without a token in this tab would otherwise show an empty dashboard.
+          clearToken();
+          router.replace("/login");
+        }
       });
     }
   }, []);
@@ -746,7 +750,7 @@ function DashboardContent() {
                       )}
 
                       <div className="flex gap-2">
-                        <Button variant="primary" icon="note_add" onClick={handleFileUpload} disabled={!selectedFile || uploading} className="flex-1">
+                        <Button write variant="primary" icon="note_add" onClick={handleFileUpload} disabled={!selectedFile || uploading} className="flex-1">
                           {uploading ? "Adding…" : "Add file"}
                         </Button>
                         {selectedFile && !uploading && (
@@ -802,7 +806,7 @@ function DashboardContent() {
                           onChange={(e) => setManualTitle(e.target.value)}
                         />
                       </div>
-                      <Button variant="primary" icon="add" onClick={handleManualIngest} disabled={!manualA.trim()} className="w-full">
+                      <Button write variant="primary" icon="add" onClick={handleManualIngest} disabled={!manualA.trim()} className="w-full">
                         Add answer
                       </Button>
                     </div>
@@ -1082,7 +1086,7 @@ function DashboardContent() {
             {tab === "config" && (
               <div className="grid gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
-                  <Panel title="Answers" description="Cohere finds matching passages; Google's Gemma 3 writes the answer in the visitor's language.">
+                  <Panel title="Answers" description="Cohere finds matching passages; Google's Gemini writes the answer in the visitor's language.">
                     <form onSubmit={handleSaveAiConfig} className="space-y-6 p-5">
                       <div className="space-y-2">
                         <div className="flex items-baseline justify-between">
@@ -1125,7 +1129,7 @@ function DashboardContent() {
                         <textarea id="fallback" name="fallback" defaultValue={config?.fallback_message} rows={2} className={`${inputClass} resize-y`} />
                       </div>
                       <div className="flex justify-end border-t border-outline-variant pt-4">
-                        <Button type="submit" variant="primary" disabled={aiSaving}>
+                        <Button write type="submit" variant="primary" disabled={aiSaving}>
                           {aiSaving ? "Saving…" : "Save answer settings"}
                         </Button>
                       </div>
@@ -1154,6 +1158,7 @@ function DashboardContent() {
                             placeholder="How long does delivery take?"
                           />
                           <Button
+                            write
                             variant="quiet"
                             icon="close"
                             aria-label={`Remove starter question ${i + 1}`}
@@ -1162,10 +1167,11 @@ function DashboardContent() {
                         </div>
                       ))}
                       <div className="flex flex-wrap justify-between gap-2 border-t border-outline-variant pt-4">
-                        <Button variant="secondary" icon="add" disabled={suggestionInputs.length >= 5} onClick={() => setSuggestionInputs([...suggestionInputs, ""])}>
+                        <Button write variant="secondary" icon="add" disabled={suggestionInputs.length >= 5} onClick={() => setSuggestionInputs([...suggestionInputs, ""])}>
                           Add a question
                         </Button>
                         <Button
+                          write
                           variant="primary"
                           onClick={async () => {
                             try {
@@ -1191,7 +1197,7 @@ function DashboardContent() {
                     <input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Repeat the new password" aria-label="Repeat the new password" autoComplete="new-password" className={inputClass} />
                     {error && <p role="alert" className="text-sm text-error">{error}</p>}
                     {success && <p role="status" className="text-sm text-secondary">{success}</p>}
-                    <Button type="submit" variant="primary" disabled={identitySaving} className="w-full">
+                    <Button write type="submit" variant="primary" disabled={identitySaving} className="w-full">
                       {identitySaving ? "Saving…" : "Change password"}
                     </Button>
                   </form>
@@ -1324,7 +1330,7 @@ function DashboardContent() {
             <Button variant="quiet" onClick={() => setBulkAction(null)} disabled={actionLoading}>
               Cancel
             </Button>
-            <Button variant={bulkAction?.type === "restore-docs" ? "primary" : "danger"} onClick={handleBulkAction} disabled={actionLoading}>
+            <Button write variant={bulkAction?.type === "restore-docs" ? "primary" : "danger"} onClick={handleBulkAction} disabled={actionLoading}>
               {actionLoading ? bulkAction?.loadingLabel : bulkAction?.confirmLabel}
             </Button>
           </>

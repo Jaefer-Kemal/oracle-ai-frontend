@@ -9,7 +9,28 @@ const LS_SESSION_KEY = "oracle_guest_session";
 const LS_HISTORY_KEY = "oracle_guest_history";
 const LS_SUGGESTIONS_KEY = "oracle_dynamic_suggestions";
 
-interface Msg { role: "user" | "assistant"; content: string; }
+interface Source { filename: string; content: string; }
+interface Msg { role: "user" | "assistant"; content: string; sources?: Source[]; error?: boolean; retry?: string; }
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Black or white text, whichever reads better on the given colour. */
+function inkFor(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? "#15231e" : "#ffffff";
+}
+
+function niceName(filename: string): string {
+  return filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+function excerpt(text: string, max = 220): string {
+  const clean = text.replace(/^#+\s.*$/gm, "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  return end > max * 0.5 ? cut.slice(0, end + 1) : cut.replace(/\s\S*$/, "") + "…";
+}
 
 export default function IframeChat() {
   const [input, setInput] = useState("");
@@ -18,7 +39,23 @@ export default function IframeChat() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [dynamicSuggestions, setDynamicSuggestions] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string>("");
+  const [title, setTitle] = useState("Ask us");
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // The site that embeds the chat can pass its own colour and name (see public/embed.js).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const color = params.get("color");
+    if (color && HEX.test(color)) {
+      const root = document.documentElement;
+      root.style.setProperty("--primary", color);
+      root.style.setProperty("--on-primary", inkFor(color));
+      root.style.setProperty("--primary-container", color + "22");
+      root.style.setProperty("--on-primary-container", "var(--on-surface)");
+    }
+    const t = params.get("title");
+    if (t) setTitle(t.slice(0, 40));
+  }, []);
 
   useEffect(() => {
     // Session management - Persist ID only to allow resuming chat
@@ -102,25 +139,29 @@ export default function IframeChat() {
     localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(msgs));
   };
 
-  const handleSend = async (text?: string) => {
-    const msg = text || input;
+  const handleSend = (text?: string) => handleSendFrom(messages, text || input);
+
+  const handleSendFrom = async (base: Msg[], msg: string) => {
     if (!msg.trim() || loading) return;
     setInput("");
 
-    const history = messages.slice(1).reduce<{q: string, a: string}[]>((acc, m, i, arr) => {
+    const history = base.slice(1).reduce<{q: string, a: string}[]>((acc, m, i, arr) => {
       if (m.role === "user" && arr[i+1]?.role === "assistant") {
         acc.push({ q: m.content, a: arr[i+1].content });
       }
       return acc;
     }, []);
 
-    const newMsgs: Msg[] = [...messages, { role: "user", content: msg }];
+    const newMsgs: Msg[] = [...base, { role: "user", content: msg }];
     setLocalMessages(newMsgs);
     setLoading(true);
 
     try {
       const res = await api.query(msg, sessionId, false, history);
-      setLocalMessages([...newMsgs, { role: "assistant", content: res.answer || "I couldn't generate an answer." }]);
+      setLocalMessages([
+        ...newMsgs,
+        { role: "assistant", content: res.answer || "I couldn't generate an answer.", sources: (res.sources || []).slice(0, 2) },
+      ]);
       
       // Update session ID if it changed or was newly generated
       if (res.session_id && res.session_id !== sessionId) {
@@ -136,11 +177,21 @@ export default function IframeChat() {
         localStorage.removeItem(LS_SUGGESTIONS_KEY);
       }
     } catch {
-      setLocalMessages([...newMsgs, { role: "assistant", content: "Sorry, I couldn't connect to the server." }]);
+      setLocalMessages([
+        ...newMsgs,
+        { role: "assistant", error: true, retry: msg, content: "The assistant didn't answer. It may be waking up after a quiet period; wait a few seconds and try again." },
+      ]);
       setDynamicSuggestions([]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRetry = (question: string) => {
+    // Drop the failed exchange, then ask again.
+    const kept = messages.slice(0, -2);
+    setLocalMessages(kept);
+    handleSendFrom(kept, question);
   };
 
   const handleNew = () => {
@@ -154,41 +205,63 @@ export default function IframeChat() {
   };
 
   return (
-    <div className="h-screen w-full bg-background flex flex-col overflow-hidden font-sans selection:bg-primary/30">
-      {/* Header */}
-      <div className="bg-surface-container-low border-b border-outline-variant/20 px-4 py-3 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-primary/10 rounded-lg flex items-center justify-center">
-            <span className="material-symbols-outlined text-primary text-sm">bolt</span>
-          </div>
-          <span className="font-bold text-sm text-on-surface">Oracle Assistant</span>
-        </div>
+    <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
+      {/* Header: the primary colour is the one the embedding site chose */}
+      <div className="bg-primary text-[var(--on-primary)] px-4 min-h-14 flex items-center justify-between shrink-0">
+        <h1 className="font-semibold text-base truncate">{title}</h1>
         <button
+          type="button"
           onClick={handleNew}
-          className="flex items-center gap-1 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors px-2 py-1 rounded-lg hover:bg-primary/10"
+          className="min-h-11 px-2 text-[0.95rem] underline underline-offset-4 hover:opacity-80"
         >
-          <span className="material-symbols-outlined text-xs">add</span> New Chat
+          New chat
         </button>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto oracle-scroll p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto oracle-scroll p-3 space-y-3" role="log" aria-live="polite" aria-label="Conversation">
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[85%] px-3.5 py-2.5 rounded-xl text-sm leading-relaxed ${
+            <div className={`max-w-[88%] px-3.5 py-2.5 rounded-xl text-[1rem] leading-relaxed ${
               msg.role === "user"
-                ? "bg-primary text-white dark:text-zinc-950 rounded-tr-none"
-                : "bg-surface-container border border-outline-variant/20 text-on-surface rounded-tl-none overflow-hidden"
-            }`}>
+                ? "bg-primary text-[var(--on-primary)] rounded-tr-sm"
+                : "bg-surface-container text-on-surface rounded-tl-sm overflow-hidden"
+            } ${msg.error ? "text-error" : ""}`}>
               <Markdown content={msg.content} />
+              {msg.error && msg.retry && i === messages.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleRetry(msg.retry!)}
+                  className="mt-2 min-h-11 px-4 rounded-full border border-error font-semibold hover:bg-error hover:text-[var(--background)]"
+                >
+                  Try again
+                </button>
+              )}
+              {msg.sources && msg.sources.length > 0 && (
+                <details className="mt-2 text-[0.95rem] text-on-surface-variant">
+                  <summary className="cursor-pointer min-h-11 inline-flex items-center underline underline-offset-4">
+                    Where this came from
+                  </summary>
+                  <div className="space-y-2 pb-1">
+                    {msg.sources.map((src, si) => (
+                      <figure key={si} className="rounded-lg bg-surface-container-lowest px-3 py-2">
+                        <figcaption className="font-medium text-on-surface">{niceName(src.filename)}</figcaption>
+                        <blockquote className="mt-1 font-serif text-on-surface">
+                          <mark className="bg-primary-container text-on-primary-container px-0.5 rounded-sm">{excerpt(src.content)}</mark>
+                        </blockquote>
+                      </figure>
+                    ))}
+                  </div>
+                </details>
+              )}
             </div>
           </div>
         ))}
 
-        {/* Suggestion Logic: Starters only at absolute beginning, Follow-ups during conversation */}
+        {/* Starters at the beginning, follow-ups during the conversation */}
         {!loading && (
           <div className="pt-2">
-            <SuggestedQuestions 
+            <SuggestedQuestions
               suggestions={messages.length <= 1 ? suggestions : dynamicSuggestions}
               onSelect={handleSend}
               limit={messages.length <= 1 ? 5 : 3}
@@ -206,23 +279,28 @@ export default function IframeChat() {
       </div>
 
       {/* Input */}
-      <div className="shrink-0 p-3 border-t border-outline-variant/10 bg-surface-dim flex gap-2">
+      <form
+        className="shrink-0 p-3 border-t border-outline-variant bg-surface-container-low flex gap-2"
+        onSubmit={(e) => { e.preventDefault(); handleSend(); }}
+      >
+        <label htmlFor="widget-question" className="sr-only">Your question</label>
         <input
+          id="widget-question"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="Ask anything..."
+          placeholder="Type your question"
+          autoComplete="off"
           disabled={loading}
-          className="flex-1 bg-surface-container-low border border-outline-variant/20 rounded-xl px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/40 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+          className="flex-1 min-w-0 min-h-11 bg-surface-container-lowest border border-outline-variant rounded-full px-4 text-base text-on-surface placeholder:text-on-surface-variant focus-visible:border-primary"
         />
         <button
-          onClick={() => handleSend()}
+          type="submit"
           disabled={loading || !input.trim()}
-          className="px-3.5 py-2.5 bg-primary text-white dark:text-zinc-950 rounded-xl hover:brightness-110 transition-all disabled:opacity-40"
+          className="btn-primary min-h-11 px-5 rounded-full disabled:opacity-40"
         >
-          <span className="material-symbols-outlined text-sm">send</span>
+          Send
         </button>
-      </div>
+      </form>
     </div>
   );
 }

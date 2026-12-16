@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The theme toggle sets .dark on <html>; use it instead of the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Common Radii */
   --radius-default: 0.25rem;
@@ -8,11 +11,11 @@
   --radius-full: 9999px;
 
   /* Typography */
-  --font-sans: "Hanken Grotesk Variable", "Noto Sans Ethiopic", system-ui, sans-serif;
-  --font-inter: "Hanken Grotesk Variable", "Noto Sans Ethiopic", system-ui, sans-serif;
+  --font-sans: "Schibsted Grotesk Variable", "Noto Sans Ethiopic Variable", system-ui, sans-serif;
+  --font-inter: "Schibsted Grotesk Variable", "Noto Sans Ethiopic Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 
-  /* Obsidian Prism Color Palette - Default Dark Variable Mapping */
+  /* Colour tokens, mapped to the theme variables below */
   --color-background: var(--background);
   --color-on-background: var(--on-background);
   --color-surface: var(--surface);
@@ -62,109 +65,118 @@
 
 @layer base {
   :root {
-    /* === LIGHT THEME: paper, ink and a highlighter === */
-    --background: #f3f5f8;
-    --on-background: #121a2b;
-    --surface: #f3f5f8;
-    --on-surface: #121a2b;
-    --on-surface-variant: #455064;
-    --surface-variant: #e4e8ee;
-    --surface-dim: #eceff4;
+    /* === LIGHT THEME: green-tinted paper, forest ink, a highlighter === */
+    --background: #f3f5f2;
+    --on-background: #15231e;
+    --surface: #f3f5f2;
+    --on-surface: #15231e;
+    --on-surface-variant: #415049;
+    --surface-variant: #e2e8e3;
+    --surface-dim: #eaefea;
     --surface-bright: #ffffff;
 
-    /* Ink: primary actions */
-    --primary: #172033;
+    /* Forest: primary actions and the committed colour field */
+    --primary: #1e473b;
     --primary-container: #fff1b8;      /* highlighter: marks source passages */
     --on-primary-container: #3b2e00;
     --inverse-primary: #f2d46b;
 
-    --secondary: #0d6b5b;              /* answered / success */
-    --secondary-container: #d3efe8;
-    --on-secondary-container: #04382f;
+    --secondary: #2c6a55;              /* answered / success */
+    --secondary-container: #d6ebe1;
+    --on-secondary-container: #0e3a2c;
 
-    --tertiary: #8a4f0e;
-    --tertiary-container: #f7e3c9;
+    --tertiary: #b44a17;               /* action colour, shared with the portfolio */
+    --tertiary-container: #f6dfd0;
 
     --surface-container-lowest: #ffffff;
-    --surface-container-low: #f8f9fb;
-    --surface-container: #eef1f5;
-    --surface-container-high: #e6eaf0;
-    --surface-container-highest: #dde2e9;
+    --surface-container-low: #f8faf7;
+    --surface-container: #edf1ed;
+    --surface-container-high: #e5eae5;
+    --surface-container-highest: #dce2dc;
 
-    --outline: #6f7a8c;
-    --outline-variant: #cbd2dc;
+    --outline: #66756d;
+    --outline-variant: #c9d2cc;
 
     --error: #b3261e;
 
-    --nav-bg: rgba(243, 245, 248, 0.92);
-    --nav-border: rgba(111, 122, 140, 0.22);
-    --nav-text: #121a2b;
-    --nav-text-muted: #556074;
-    --nav-hover-bg: rgba(23, 32, 51, 0.06);
-    --nav-icon: #556074;
-    --shell-border: rgba(111, 122, 140, 0.2);
+    --nav-bg: #f3f5f2;
+    --nav-border: rgba(102, 117, 109, 0.25);
+    --nav-text: #15231e;
+    --nav-text-muted: #4f5f57;
+    --nav-hover-bg: rgba(30, 71, 59, 0.07);
+    --nav-icon: #4f5f57;
+    --shell-border: rgba(102, 117, 109, 0.22);
     --on-primary: #ffffff;
-    --scroll-thumb: rgba(111, 122, 140, 0.35);
-    --scroll-thumb-hover: rgba(23, 32, 51, 0.45);
+    --scroll-thumb: rgba(102, 117, 109, 0.35);
+    --scroll-thumb-hover: rgba(30, 71, 59, 0.5);
 
-    /* Admin rail: the shell is ink, the active item is marked with the highlighter */
-    --rail: #172033;
-    --rail-text: #eef1f6;
-    --rail-muted: #a9b3c4;
-    --rail-hover: rgba(255, 255, 255, 0.07);
+    /* Text on the forest field */
+    --on-forest: #eef4f0;
+    --on-forest-muted: #b6cdc3;
+    --forest-line: rgba(238, 244, 240, 0.22);
+
+    /* Admin rail: the shell is forest, the active item is marked with the highlighter */
+    --rail: #1e473b;
+    --rail-text: #eef4f0;
+    --rail-muted: #b6cdc3;
+    --rail-hover: rgba(255, 255, 255, 0.08);
 
     --sidebar-width: 256px;
     --topbar-left: 256px;
   }
 
   .dark {
-    --rail: #0a0e15;
-    --rail-text: #e7ebf2;
-    --rail-muted: #97a1b3;
+    --rail: #0a120f;
+    --rail-text: #e4ece8;
+    --rail-muted: #9db3a9;
     --rail-hover: rgba(255, 255, 255, 0.06);
-    /* === DARK THEME: night ink, highlighter as the action color === */
-    --background: #0f141c;
-    --on-background: #e6eaf0;
-    --surface: #0f141c;
-    --on-surface: #e6eaf0;
-    --on-surface-variant: #b4bdca;
-    --surface-variant: #2a3240;
-    --surface-dim: #0f141c;
-    --surface-bright: #2a3240;
+    /* === DARK THEME: night forest, highlighter as the action color === */
+    --background: #0e1713;
+    --on-background: #e3ebe6;
+    --surface: #0e1713;
+    --on-surface: #e3ebe6;
+    --on-surface-variant: #b3c1b9;
+    --surface-variant: #27342d;
+    --surface-dim: #0e1713;
+    --surface-bright: #27342d;
 
     --primary: #f2d46b;
     --primary-container: #4a3c0b;
     --on-primary-container: #fff1b8;
-    --inverse-primary: #172033;
+    --inverse-primary: #1e473b;
 
-    --secondary: #7fd6c3;
-    --secondary-container: #0b4a40;
-    --on-secondary-container: #d3efe8;
+    --secondary: #7fd6b3;
+    --secondary-container: #0f4a39;
+    --on-secondary-container: #d6ebe1;
 
-    --tertiary: #f0b977;
-    --tertiary-container: #5a3409;
+    --tertiary: #f0a679;
+    --tertiary-container: #5a2c0d;
 
-    --surface-container-lowest: #0b0f15;
-    --surface-container-low: #151b25;
-    --surface-container: #1a212d;
-    --surface-container-high: #222a37;
-    --surface-container-highest: #2a3240;
+    --surface-container-lowest: #0a110e;
+    --surface-container-low: #131d18;
+    --surface-container: #18241e;
+    --surface-container-high: #202e27;
+    --surface-container-highest: #27342d;
 
-    --outline: #8a94a5;
-    --outline-variant: #343d4c;
+    --outline: #8a9c92;
+    --outline-variant: #33443b;
 
     --error: #ffb4ab;
 
-    --nav-bg: rgba(15, 20, 28, 0.92);
-    --nav-border: rgba(255, 255, 255, 0.07);
-    --nav-text: #e6eaf0;
-    --nav-text-muted: #9aa4b3;
+    --nav-bg: #0e1713;
+    --nav-border: rgba(255, 255, 255, 0.08);
+    --nav-text: #e3ebe6;
+    --nav-text-muted: #9fb0a7;
     --nav-hover-bg: rgba(255, 255, 255, 0.05);
-    --nav-icon: #9aa4b3;
-    --shell-border: rgba(255, 255, 255, 0.07);
-    --on-primary: #121a2b;
-    --scroll-thumb: rgba(138, 148, 165, 0.4);
+    --nav-icon: #9fb0a7;
+    --shell-border: rgba(255, 255, 255, 0.08);
+    --on-primary: #14170a;
+    --scroll-thumb: rgba(138, 156, 146, 0.4);
     --scroll-thumb-hover: rgba(242, 212, 107, 0.5);
+
+    --on-forest: #e3ebe6;
+    --on-forest-muted: #9fb0a7;
+    --forest-line: rgba(227, 235, 230, 0.16);
   }
 
   /* Tablets and below: force sidebar to be zero width by default (drawer mode) */
@@ -191,7 +203,7 @@
 
   ::selection {
     background: #fff1b8;
-    color: #121a2b;
+    color: #15231e;
   }
 
   :focus-visible {
@@ -240,18 +252,18 @@
 }
 
 @layer utilities {
-  .glass-panel {
+  .nav-shell {
     background: var(--nav-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     border-color: var(--nav-border);
   }
 
-  .nav-shell {
-    background: var(--nav-bg);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border-color: var(--nav-border);
+  /* The committed colour field: landing hero and similar full-width bands */
+  .forest-field {
+    background-color: #1e473b;
+    color: var(--on-forest);
+  }
+  .dark .forest-field {
+    background-color: #12271f;
   }
 
   .nav-text { color: var(--nav-text); }
@@ -281,6 +293,20 @@
 
   .btn-primary:disabled { opacity: 0.5; filter: grayscale(1); }
 
+
+  /* The action colour, shared with the portfolio. Dark mode lightens it so the text stays readable. */
+  .btn-action {
+    background-color: #b44a17;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: filter 0.15s ease;
+  }
+  .btn-action:hover { filter: brightness(1.08); }
+  .dark .btn-action { background-color: #f0a679; color: #2a1204; }
 
   .btn-error {
     background-color: var(--error);

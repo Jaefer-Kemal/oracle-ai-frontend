@@ -46,7 +46,7 @@ function SidebarContent() {
   const [username, setUsername] = useState<string | null>(null);
   const [readOnly, setReadOnly] = useState(false);
 
-  const inChat = pathname === "/admin/chat" || pathname === "/chat";
+  const inChat = pathname === "/admin/chat";
   const onDashboard = pathname === "/admin";
 
   useEffect(() => {
@@ -140,8 +140,8 @@ function SidebarContent() {
         </nav>
 
         <div className="space-y-0.5 border-t border-white/10 px-3 py-3">
-          <NavLink href="/admin/docs" icon="menu_book" label="Guide" active={pathname.startsWith("/admin/docs")} />
-          <NavLink href="/admin/help" icon="help" label="Help" active={pathname.startsWith("/admin/help")} />
+          <NavLink href="/how-it-is-built" icon="menu_book" label="How it's built" active={false} />
+          <NavLink href="/help" icon="help" label="Help" active={false} />
           <NavLink href="/" icon="public" label="View the website" active={false} />
         </div>
 

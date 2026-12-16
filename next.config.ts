@@ -6,6 +6,14 @@ const common = [
 ];
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      { source: "/docs", destination: "/how-it-is-built", permanent: true },
+      { source: "/admin/docs", destination: "/how-it-is-built", permanent: true },
+      { source: "/admin/help", destination: "/help", permanent: true },
+      { source: "/chat", destination: "/", permanent: true },
+    ];
+  },
   async headers() {
     return [
       // Everything except the chat box refuses to be framed (protects the dashboard from clickjacking).

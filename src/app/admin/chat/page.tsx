@@ -98,7 +98,7 @@ function ChatContent() {
       }
 
       if (!sessionId && res.session_id) {
-        window.history.replaceState(null, "", `/chat?session=${res.session_id}`);
+        window.history.replaceState(null, "", `/admin/chat?session=${res.session_id}`);
       }
     } catch (e) {
       console.error("Query failed", e);
@@ -112,7 +112,7 @@ function ChatContent() {
       <TopBar />
       {!isGuest && <Sidebar />}
 
-      <main className={`flex flex-col mt-16 h-[calc(100vh-4rem)] ${isGuest ? "max-w-4xl mx-auto" : "oracle-main-content"}bg-surface-dim relative`}>
+      <main className={`flex flex-col mt-16 h-[calc(100vh-4rem)] ${isGuest ? "max-w-4xl mx-auto" : "oracle-main-content"} bg-surface-dim relative`}>
 
         {/* ── Scrollable message list ── */}
         <div className="flex-1 overflow-y-auto oracle-scroll p-4 md:p-8 space-y-6">
@@ -143,7 +143,7 @@ function ChatContent() {
             messages.map((msg, i) => (
               <div
                 key={i}
-                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}animate-in fade-in slide-in-from-bottom-2 duration-300`}
+                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div className={`max-w-[85%] md:max-w-[70%] px-5 py-4 rounded-2xl shadow-lg ${
                   msg.role === "user"
@@ -155,7 +155,7 @@ function ChatContent() {
                   {/* ── Sources — now with real filenames ── */}
                   {msg.sources && msg.sources.length > 0 && (
                     <div className="mt-4 pt-3 border-t border-outline-variant/20 space-y-2">
-                      <p className="text-xs font-bold text-on-surface-variant opacity-60">
+                      <p className="text-xs font-bold text-on-surface-variant">
                         Sources & Evidence
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -182,7 +182,7 @@ function ChatContent() {
           {/* ── Contextual Suggestions ── */}
           {!loading && !loadingHistory && messages.length > 0 && (
             <div className="pt-4 pb-2">
-              <p className="text-xs font-bold text-on-surface-variant/40 mb-3 ml-1">
+              <p className="text-xs font-bold text-on-surface-variant mb-3 ml-1">
                 {dynamicSuggestions.length > 0 ? "Follow-up Questions" : "More Discovery"}
               </p>
               <SuggestedQuestions 
@@ -195,7 +195,7 @@ function ChatContent() {
 
           {/* ── Thinking indicator ── */}
           {loading && (
-            <div className="flex justify-start animate-in fade-in duration-200">
+            <div className="flex justify-start ">
               <div className="bg-surface-container border border-outline-variant/20 rounded-2xl rounded-tl-none px-5 py-4">
                 <p className="text-on-surface-variant" role="status">Reading the documents…</p>
               </div>
@@ -215,7 +215,7 @@ function ChatContent() {
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               placeholder="Ask Oracle anything..."
               disabled={loading || loadingHistory}
-              className="w-full bg-surface-container-low border border-outline-variant/20 rounded-2xl py-4 px-5 pr-16 text-on-surface placeholder:text-on-surface-variant/40 shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary/60 transition-all outline-none disabled:opacity-50 text-sm"
+              className="w-full bg-surface-container-low border border-outline-variant/20 rounded-2xl py-4 px-5 pr-16 text-on-surface placeholder:text-on-surface-variant shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary/60 transition-all outline-none disabled:opacity-50 text-sm"
             />
             <button
               onClick={() => handleSend()}
@@ -229,7 +229,7 @@ function ChatContent() {
               )}
             </button>
           </div>
-          <p className="text-center text-xs text-on-surface-variant/35 mt-2">
+          <p className="text-center text-xs text-on-surface-variant mt-2">
             Answers come only from the documents in the knowledge base.
           </p>
         </div>

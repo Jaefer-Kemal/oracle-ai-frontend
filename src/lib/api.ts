@@ -88,10 +88,10 @@ export const api = {
   },
 
   // Admin Documents
-  async getDocuments(search?: string, category?: string, page = 1, page_size = 15) {
+  async getDocuments(search?: string, sourceType?: string, page = 1, page_size = 15) {
     const params = new URLSearchParams({ page: String(page), page_size: String(page_size) });
     if (search) params.append("search", search);
-    if (category) params.append("category", category);
+    if (sourceType) params.append("source_type", sourceType);
     const res = await fetch(`${API_BASE}/admin/documents?${params}`, { headers: authH() });
     return res.json();
   },
