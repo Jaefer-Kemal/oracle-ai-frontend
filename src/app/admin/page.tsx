@@ -533,7 +533,7 @@ function DashboardContent() {
                   ))}
                 </dl>
 
-                <div className="grid gap-6 lg:grid-cols-5">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
                   <Panel
                     className="lg:col-span-3"
                     title="Latest conversations"
