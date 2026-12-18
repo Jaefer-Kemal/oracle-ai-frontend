@@ -232,7 +232,7 @@ export default function HomePage() {
 
             <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
               {/* The company's own page, on wide screens only */}
-              <div className="hidden lg:flex min-w-0 flex-col justify-between gap-8 bg-surface-container-low p-8">
+              <div className="hidden lg:flex min-w-0 flex-col gap-8 bg-surface-container-low p-8">
                 <div>
                   <p className="text-[1.9rem] leading-[1.1] font-bold tracking-[-0.02em] text-balance">
                     Cement, steel, roofing and paint, delivered across Addis Ababa.
@@ -242,13 +242,31 @@ export default function HomePage() {
                     and shows where each answer came from.
                   </p>
                 </div>
-                <ul className="grid grid-cols-2 gap-2 text-[0.95rem]">
+                <ul className="grid grid-cols-2 gap-2 text-[0.95rem]" aria-label="Products">
                   {["Cement and concrete", "Reinforcement bars", "Roofing sheets and tiles", "Paint and coatings"].map((x) => (
                     <li key={x} className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-medium">
                       {x}
                     </li>
                   ))}
                 </ul>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-outline-variant pt-6 text-[0.95rem]">
+                  <div>
+                    <dt className="text-on-surface-variant">Showroom</dt>
+                    <dd className="font-medium">Bole Road, Addis Ababa</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Open</dt>
+                    <dd className="font-medium">Mon–Fri 8:30–18:00, Sat to 13:00</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Delivery</dt>
+                    <dd className="font-medium">Addis Ababa and the regions</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Payment</dt>
+                    <dd className="font-medium">Bank transfer, Telebirr, cash</dd>
+                  </div>
+                </dl>
               </div>
 
               {/* The assistant, as it opens on the website */}
