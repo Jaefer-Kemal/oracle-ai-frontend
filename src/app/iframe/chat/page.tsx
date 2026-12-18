@@ -25,7 +25,8 @@ function niceName(filename: string): string {
 }
 
 function excerpt(text: string, max = 220): string {
-  const clean = text.replace(/^#+\s.*$/gm, "").replace(/\s+/g, " ").trim();
+  // Quotes are shown as plain text, so drop Markdown markers such as **bold**.
+  const clean = text.replace(/^#+\s.*$/gm, "").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max);
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
