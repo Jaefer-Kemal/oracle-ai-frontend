@@ -347,3 +347,19 @@
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
+
+/* The one authored moment: when an answer arrives, a highlighter stroke sweeps across the
+   passage it came from. Motion only in answer to the visitor; reduced motion shows it at once. */
+.mark-sweep {
+  color: var(--on-primary-container);
+  background-color: transparent;
+  background-image: linear-gradient(var(--primary-container), var(--primary-container));
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: mark-sweep 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
+}
+@keyframes mark-sweep {
+  to { background-size: 100% 100%; }
+}

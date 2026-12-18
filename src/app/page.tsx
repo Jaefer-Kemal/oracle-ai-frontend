@@ -199,23 +199,23 @@ export default function HomePage() {
 
       <main>
         <section className="forest-field">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-14">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-8 sm:pt-16 pb-10 sm:pb-14">
           <div className="max-w-3xl">
-            <h1 className="text-[2.4rem] sm:text-[3.6rem] leading-[1.04] font-bold tracking-[-0.03em] text-[var(--on-forest)] text-balance">
+            <h1 className="text-[2.15rem] sm:text-[3.6rem] leading-[1.04] font-bold tracking-[-0.03em] text-[var(--on-forest)] text-balance">
               Answers from your own documents.
             </h1>
-            <p className="mt-5 text-lg sm:text-xl leading-relaxed text-[var(--on-forest-muted)] max-w-2xl">
+            <p className="mt-4 sm:mt-5 text-base sm:text-xl leading-relaxed text-[var(--on-forest-muted)] max-w-2xl">
               Oracle reads your company&apos;s policies, price lists and manuals, then answers customers from them, in
               the language they write in. Every answer shows the passage it came from.
             </p>
           </div>
 
-          <p className="mt-8 text-[var(--on-forest-muted)]">
-            Try it below. This demo answers for <strong className="text-[var(--on-forest)] font-semibold">Example Trading PLC</strong>, a
-            fictional building-materials distributor in Addis Ababa.
+          <p className="mt-6 sm:mt-8 text-[var(--on-forest-muted)]">
+            Try it below. The demo answers for <strong className="text-[var(--on-forest)] font-semibold">Example Trading PLC</strong>, a
+            fictional building-materials company in Addis Ababa.
           </p>
 
-          <div className="mt-5 grid lg:grid-cols-[320px_1fr] rounded-2xl bg-surface-container-lowest text-on-surface overflow-hidden shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]">
+          <div className="mt-5 grid lg:grid-cols-[320px_1fr] rounded-2xl bg-surface-container-lowest text-on-surface overflow-clip shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]">
             {/* The documents the assistant knows */}
             <aside className="order-2 lg:order-1 border-t lg:border-t-0 lg:border-r border-outline-variant p-5 bg-surface-container-low">
               <h2 className="font-semibold text-on-surface">What it knows</h2>
@@ -287,12 +287,12 @@ export default function HomePage() {
                   <div>
                     <p className="text-on-surface-variant">Ask about delivery, payment, returns or opening hours. Or start with one of these:</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      {starters.map((q) => (
+                      {starters.map((q, i) => (
                         <button
                           key={q}
                           type="button"
                           onClick={() => ask(q)}
-                          className="rounded-full border border-outline-variant bg-surface-container-low px-4 py-2.5 min-h-11 text-[1rem] text-on-surface hover:border-on-surface transition-colors text-left"
+                          className={`${i >= 3 ? "hidden sm:inline-flex" : "inline-flex"} items-center rounded-full border border-outline-variant bg-surface-container-low px-4 py-2.5 min-h-11 text-[1rem] text-on-surface hover:border-on-surface transition-colors text-left`}
                         >
                           {q}
                         </button>
@@ -331,7 +331,7 @@ export default function HomePage() {
                                 From <span className="font-medium text-on-surface">{titleFor(src.filename)}</span>
                               </figcaption>
                               <blockquote className="mt-1.5 font-serif text-[1rem] leading-relaxed text-on-surface">
-                                <mark className="bg-primary-container text-on-primary-container px-0.5 rounded-sm">
+                                <mark className="mark-sweep px-0.5 rounded-sm">
                                   {excerpt(src.content)}
                                 </mark>
                               </blockquote>
@@ -382,7 +382,7 @@ export default function HomePage() {
                 )}
               </div>
 
-              <form onSubmit={onSubmit} className="border-t border-outline-variant p-3 flex gap-2">
+              <form onSubmit={onSubmit} className="sticky bottom-0 z-10 lg:static border-t border-outline-variant bg-surface-container-lowest p-3 flex gap-2">
                 <label htmlFor="question" className="sr-only">
                   Your question
                 </label>
