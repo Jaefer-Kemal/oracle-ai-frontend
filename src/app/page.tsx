@@ -266,13 +266,13 @@ export default function HomePage() {
             </aside>
 
             {/* Live chat */}
-            <div className="order-1 lg:order-2 flex flex-col min-h-[460px]">
+            <div className="order-1 lg:order-2 flex flex-col sm:min-h-[460px]">
               <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-outline-variant">
                 <p className="font-semibold">Example Trading PLC assistant</p>
                 <p className="text-[0.95rem] text-on-surface-variant flex items-center gap-4" aria-live="polite">
                   {messages.length > 0 && (
-                    <button type="button" onClick={newQuestion} className="min-h-11 underline underline-offset-4 hover:text-on-surface">
-                      New conversation
+                    <button type="button" onClick={newQuestion} className="min-h-11 whitespace-nowrap underline underline-offset-4 hover:text-on-surface">
+                      New chat
                     </button>
                   )}
                   {server === "ready" && "Online"}
@@ -393,7 +393,7 @@ export default function HomePage() {
                   onChange={(e) => setInput(e.target.value)}
                   maxLength={1000}
                   autoComplete="off"
-                  placeholder="Type a question (English or Amharic)"
+                  placeholder="Ask in English or Amharic"
                   className="flex-1 min-w-0 min-h-11 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-base text-on-surface placeholder:text-on-surface-variant focus-visible:border-primary"
                 />
                 <button
