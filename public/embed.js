@@ -62,21 +62,50 @@
     'box-shadow:0 18px 40px -12px rgba(0,0,0,0.35);visibility:hidden;opacity:0;' +
     'transform:translateY(12px);transition:' + (reduceMotion ? 'none' : 'opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s') + ';';
 
-  function fit() {
-    var w = Math.min(size[0], window.innerWidth - 40);
-    var h = Math.min(size[1], window.innerHeight - 110);
-    panel.style.width = w + 'px';
-    panel.style.height = h + 'px';
+  // Phones get a full-screen sheet (above the site's own navbar, with a close button inside the
+  // chat); larger screens get a panel above the button. The real visible width is used, so a page
+  // that is wider than the screen cannot push the panel off it.
+  var sheet = false;
+  function viewport() {
+    var vv = window.visualViewport;
+    return {
+      w: Math.min(document.documentElement.clientWidth || window.innerWidth, vv ? vv.width : window.innerWidth),
+      h: vv ? vv.height : window.innerHeight
+    };
   }
-  fit();
+  function fit() {
+    var v = viewport();
+    sheet = v.w <= 560;
+    if (sheet) {
+      panel.style.position = 'fixed';
+      panel.style.top = '0';
+      panel.style.left = '0';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      panel.style.width = v.w + 'px';
+      panel.style.height = v.h + 'px';
+      panel.style.borderRadius = '0';
+    } else {
+      panel.style.position = 'absolute';
+      panel.style.top = 'auto';
+      panel.style.bottom = '76px';
+      panel.style.left = side === 'left' ? '0' : 'auto';
+      panel.style.right = side === 'right' ? '0' : 'auto';
+      panel.style.width = Math.min(size[0], v.w - 40) + 'px';
+      panel.style.height = Math.min(size[1], v.h - 110) + 'px';
+      panel.style.borderRadius = '16px';
+    }
+    if (open) button.style.display = sheet ? 'none' : 'flex';
+  }
   window.addEventListener('resize', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
   var iframe = null;
   function ensureFrame() {
     if (iframe) return;
     iframe = document.createElement('iframe');
     var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
-    iframe.src = baseUrl + sep + 'color=' + encodeURIComponent(color) + '&title=' + encodeURIComponent(title);
+    iframe.src = baseUrl + sep + 'color=' + encodeURIComponent(color) + '&title=' + encodeURIComponent(title) + '&embedded=1';
     iframe.title = title;
     iframe.setAttribute('allow', 'clipboard-write');
     iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#ffffff;';
@@ -103,6 +132,7 @@
   function setOpen(next) {
     open = next;
     if (open) ensureFrame();
+    fit();
     panel.style.transition = reduceMotion ? 'none' : (open
       ? 'opacity .22s ease-out,transform .22s ease-out,visibility 0s'
       : 'opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s');
@@ -112,13 +142,24 @@
     button.innerHTML = open ? closeIcon : chatIcon;
     button.setAttribute('aria-expanded', open ? 'true' : 'false');
     button.setAttribute('aria-label', (open ? 'Close chat: ' : 'Open chat: ') + title);
+    button.style.display = open && sheet ? 'none' : 'flex';
+    // A full-screen sheet should not let the page underneath scroll.
+    if (open && sheet) { host.dataset.bodyOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; }
+    else if (!open && host.dataset.bodyOverflow !== undefined) { document.body.style.overflow = host.dataset.bodyOverflow; delete host.dataset.bodyOverflow; }
+    if (!open) button.focus();
   }
+
+  // The chat's own close button (shown when embedded) asks this page to close it.
+  window.addEventListener('message', function (e) {
+    if (e.origin === origin && e.data && e.data.type === 'oracle-widget-close' && open) setOpen(false);
+  });
 
   button.addEventListener('click', function () { setOpen(!open); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && open) { setOpen(false); button.focus(); }
   });
 
+  fit();
   host.appendChild(panel);
   host.appendChild(button);
   function mount() { document.body.appendChild(host); }

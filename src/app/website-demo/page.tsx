@@ -72,7 +72,7 @@ export default function WebsiteDemoPage() {
             widget, answering from the same documents. Try it, then change its colour.
           </p>
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1fr]">
+          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>*]:min-w-0">
             <div>
               <h2 className="font-semibold">Colour</h2>
               <div className="mt-3 flex flex-wrap gap-3" role="group" aria-label="Button colour">
@@ -112,7 +112,7 @@ export default function WebsiteDemoPage() {
             </div>
             <div>
               <h2 className="font-semibold">Your install line</h2>
-              <pre className="mt-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 overflow-x-auto oracle-scroll text-[0.9rem] leading-relaxed font-mono">{snippet}</pre>
+              <pre className="mt-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 whitespace-pre-wrap break-all text-[0.9rem] leading-relaxed font-mono">{snippet}</pre>
               <div className="mt-3 flex items-center gap-4">
                 <button type="button" onClick={copy} className="btn-primary min-h-11 rounded-full px-6">
                   Copy the line

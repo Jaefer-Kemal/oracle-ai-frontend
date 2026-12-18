@@ -40,6 +40,8 @@ export default function IframeChat() {
   const [dynamicSuggestions, setDynamicSuggestions] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string>("");
   const [title, setTitle] = useState("Ask us");
+  // Inside a website (embed.js), show a close button: on phones the chat fills the screen.
+  const [embedded, setEmbedded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // The site that embeds the chat can pass its own colour and name (see public/embed.js).
@@ -53,6 +55,7 @@ export default function IframeChat() {
       root.style.setProperty("--primary-container", color + "22");
       root.style.setProperty("--on-primary-container", "var(--on-surface)");
     }
+    setEmbedded(params.get("embedded") === "1");
     const t = params.get("title");
     if (t) setTitle(t.slice(0, 40));
   }, []);
@@ -205,10 +208,11 @@ export default function IframeChat() {
   };
 
   return (
-    <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
+    <div className="h-dvh w-full bg-background flex flex-col overflow-hidden">
       {/* Header: the primary colour is the one the embedding site chose */}
       <div className="bg-primary text-[var(--on-primary)] px-4 min-h-14 flex items-center justify-between shrink-0">
         <h1 className="font-semibold text-base truncate">{title}</h1>
+        <div className="flex shrink-0 items-center">
         <button
           type="button"
           onClick={handleNew}
@@ -216,6 +220,19 @@ export default function IframeChat() {
         >
           New chat
         </button>
+        {embedded && (
+          <button
+            type="button"
+            aria-label="Close chat"
+            onClick={() => window.parent.postMessage({ type: "oracle-widget-close" }, "*")}
+            className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/15"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+        </div>
       </div>
 
       {/* Messages */}

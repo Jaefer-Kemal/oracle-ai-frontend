@@ -87,6 +87,11 @@ export default function HomePage() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState("");
   const [starters, setStarters] = useState<string[]>(STARTER_QUESTIONS);
+  // The file list starts open on wide screens and folded on phones, where space is short.
+  const [docsOpen, setDocsOpen] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setDocsOpen(true);
+  }, []);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -215,74 +220,54 @@ export default function HomePage() {
             fictional building-materials company in Addis Ababa.
           </p>
 
-          <div className="mt-5 grid lg:grid-cols-[320px_1fr] rounded-2xl bg-surface-container-lowest text-on-surface overflow-clip shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]">
-            {/* The documents the assistant knows */}
-            <aside className="order-2 lg:order-1 border-t lg:border-t-0 lg:border-r border-outline-variant p-5 bg-surface-container-low">
-              <h2 className="font-semibold text-on-surface">What it knows</h2>
-              <p className="text-[0.95rem] text-on-surface-variant mt-1">Seventeen files: Markdown, PDF and plain text. Nothing else.</p>
-              <ul className="mt-4 space-y-1 lg:max-h-[420px] overflow-y-auto oracle-scroll pr-1">
-                {DEMO_DOCUMENTS.map((d) => {
-                  const cited = citedFiles.has(d.file);
-                  return (
-                    <li
-                      key={d.file}
-                      ref={cited ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}
-                      className={`flex items-start gap-3 rounded-lg px-3 py-2 transition-colors duration-300 ${
-                        cited ? "bg-primary-container text-on-primary-container" : "text-on-surface"
-                      }`}
-                    >
-                      <span className={cited ? "text-on-primary-container" : "text-on-surface-variant"}>
-                        <DocIcon />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-medium leading-snug">{d.title}</span>
-                        <span className={`block text-[0.9rem] ${cited ? "text-on-primary-container" : "text-on-surface-variant"}`}>
-                          {cited ? "Used in the last answer" : d.file}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="mt-6 pt-5 border-t border-outline-variant">
-                <p className="text-[0.95rem] text-on-surface-variant">
-                  Staff add and remove documents in the dashboard. See it with sample data:
-                </p>
-                <button
-                  type="button"
-                  onClick={openDemo}
-                  disabled={demoLoading}
-                  className="mt-3 w-full min-h-11 rounded-full border-[1.5px] border-primary px-4 py-2.5 font-semibold text-primary hover:bg-primary hover:text-[var(--on-primary)] transition-colors disabled:opacity-60"
-                >
-                  {demoLoading ? "Opening…" : "Look inside the dashboard"}
-                </button>
-                <p className="mt-2 text-[0.9rem] text-on-surface-variant">Read-only. Changes are turned off.</p>
-                {demoError && (
-                  <p role="alert" className="mt-2 text-sm text-error">
-                    {demoError}
+          {/* One demo: a made-up company website with the assistant open in its corner, the way a
+              client's customer would meet it. The chat is live and answers from the sample documents. */}
+          <div className="mt-5 min-w-0 rounded-2xl bg-surface-container-lowest text-on-surface overflow-clip shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]">
+            <div className="flex items-center justify-between gap-4 border-b border-outline-variant px-4 sm:px-5 py-3">
+              <span className="font-bold tracking-tight truncate">Example Trading PLC</span>
+              <span className="hidden sm:block text-[0.9rem] text-on-surface-variant whitespace-nowrap">Products · Delivery · Contact</span>
+              <span className="sm:hidden text-[0.85rem] text-on-surface-variant whitespace-nowrap">Sample website</span>
+            </div>
+
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
+              {/* The company's own page, on wide screens only */}
+              <div className="hidden lg:flex min-w-0 flex-col justify-between gap-8 bg-surface-container-low p-8">
+                <div>
+                  <p className="text-[1.9rem] leading-[1.1] font-bold tracking-[-0.02em] text-balance">
+                    Cement, steel, roofing and paint, delivered across Addis Ababa.
                   </p>
-                )}
-              </div>
-            </aside>
-
-            {/* Live chat */}
-            <div className="order-1 lg:order-2 flex flex-col sm:min-h-[460px]">
-              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-outline-variant">
-                <p className="font-semibold">Example Trading PLC assistant</p>
-                <p className="text-[0.95rem] text-on-surface-variant flex items-center gap-4" aria-live="polite">
-                  {messages.length > 0 && (
-                    <button type="button" onClick={newQuestion} className="min-h-11 whitespace-nowrap underline underline-offset-4 hover:text-on-surface">
-                      New chat
-                    </button>
-                  )}
-                  {server === "ready" && "Online"}
-                  {server === "checking" && "Connecting…"}
-                  {server === "waking" && "Waking the server, up to a minute"}
-                  {server === "down" && "Server unreachable"}
-                </p>
+                  <p className="mt-3 max-w-md text-on-surface-variant leading-relaxed">
+                    Questions about prices, delivery or payment? The assistant answers from the company&apos;s own documents,
+                    and shows where each answer came from.
+                  </p>
+                </div>
+                <ul className="grid grid-cols-2 gap-2 text-[0.95rem]">
+                  {["Cement and concrete", "Reinforcement bars", "Roofing sheets and tiles", "Paint and coatings"].map((x) => (
+                    <li key={x} className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-medium">
+                      {x}
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div ref={logRef} className="flex-1 overflow-y-auto oracle-scroll px-5 py-5 space-y-5 max-h-[560px]" aria-live="polite">
+              {/* The assistant, as it opens on the website */}
+              <div className="flex min-w-0 flex-col h-[70svh] min-h-[440px] max-h-[620px] lg:h-[620px] lg:border-l border-outline-variant">
+                <div className="flex shrink-0 items-center justify-between gap-3 bg-primary px-4 sm:px-5 min-h-14 text-[var(--on-primary)]">
+                  <p className="font-semibold truncate">Ask Example Trading</p>
+                  <p className="flex shrink-0 items-center gap-3 text-[0.9rem] opacity-90" aria-live="polite">
+                    {messages.length > 0 && (
+                      <button type="button" onClick={newQuestion} className="min-h-11 whitespace-nowrap underline underline-offset-4">
+                        New chat
+                      </button>
+                    )}
+                    {server === "ready" && "Online"}
+                    {server === "checking" && "Connecting…"}
+                    {server === "waking" && "Waking up"}
+                    {server === "down" && "Offline"}
+                  </p>
+                </div>
+
+              <div ref={logRef} className="flex-1 min-h-0 overflow-y-auto oracle-scroll px-4 sm:px-5 py-5 space-y-5" aria-live="polite">
                 {messages.length === 0 && (
                   <div>
                     <p className="text-on-surface-variant">Ask about delivery, payment, returns or opening hours. Or start with one of these:</p>
@@ -382,7 +367,7 @@ export default function HomePage() {
                 )}
               </div>
 
-              <form onSubmit={onSubmit} className="sticky bottom-0 z-10 lg:static border-t border-outline-variant bg-surface-container-lowest p-3 flex gap-2">
+              <form onSubmit={onSubmit} className="shrink-0 border-t border-outline-variant bg-surface-container-lowest p-3 flex gap-2">
                 <label htmlFor="question" className="sr-only">
                   Your question
                 </label>
@@ -404,14 +389,80 @@ export default function HomePage() {
                   Ask
                 </button>
               </form>
+              </div>
+            </div>
+          </div>
+
+          {/* What the assistant knows, and the dashboard behind it */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+            <details
+              open={docsOpen}
+              onToggle={(e) => setDocsOpen((e.currentTarget as HTMLDetailsElement).open)}
+              className="group min-w-0 rounded-2xl bg-surface-container-lowest text-on-surface"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 min-h-14 [&::-webkit-details-marker]:hidden">
+                <span>
+                  <span className="font-semibold">What it knows</span>
+                  <span className="text-on-surface-variant">
+                    {" "}· 17 files{citedFiles.size > 0 ? `, ${citedFiles.size} used in the last answer` : ""}
+                  </span>
+                </span>
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>
+              </summary>
+              <div className="border-t border-outline-variant px-3 pb-3 pt-2">
+                <p className="px-2 py-2 text-[0.95rem] text-on-surface-variant">Markdown, PDF and plain text. Nothing else.</p>
+                <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {DEMO_DOCUMENTS.map((d) => {
+                    const cited = citedFiles.has(d.file);
+                    return (
+                      <li
+                        key={d.file}
+                        className={`flex min-w-0 items-start gap-3 rounded-lg px-3 py-2 transition-colors duration-300 ${
+                          cited ? "bg-primary-container text-on-primary-container" : "text-on-surface"
+                        }`}
+                      >
+                        <span className={cited ? "text-on-primary-container" : "text-on-surface-variant"}>
+                          <DocIcon />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium leading-snug">{d.title}</span>
+                          <span className={`block truncate text-[0.9rem] ${cited ? "text-on-primary-container" : "text-on-surface-variant"}`}>
+                            {cited ? "Used in the last answer" : d.file}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </details>
+
+            <div className="min-w-0 rounded-2xl border border-[var(--forest-line)] p-5 text-[var(--on-forest)]">
+              <p className="text-[0.95rem] text-[var(--on-forest-muted)]">
+                Staff add and remove documents in the dashboard. See it with sample data:
+              </p>
+              <button
+                type="button"
+                onClick={openDemo}
+                disabled={demoLoading}
+                className="mt-3 w-full min-h-11 rounded-full border-[1.5px] border-[var(--on-forest)] px-4 py-2.5 font-semibold hover:bg-[var(--on-forest)] hover:text-[#1e473b] transition-colors disabled:opacity-60"
+              >
+                {demoLoading ? "Opening…" : "Look inside the dashboard"}
+              </button>
+              <p className="mt-2 text-[0.9rem] text-[var(--on-forest-muted)]">Read-only. Changes are turned off.</p>
+              {demoError && (
+                <p role="alert" className="mt-2 text-sm text-[#ffb4ab]">
+                  {demoError}
+                </p>
+              )}
             </div>
           </div>
         </div>
         </section>
 
         <section id="website" className="border-t border-outline-variant">
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
-            <div className="max-w-xl">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
+            <div className="max-w-xl min-w-0">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">Plug it into any website</h2>
               <p className="mt-4 text-lg text-on-surface-variant leading-relaxed">
                 One line of code puts a chat button on your site. It works on WordPress, Wix, Shopify or a hand-written
@@ -421,9 +472,9 @@ export default function HomePage() {
                 See it on a sample website
               </Link>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[0.95rem] text-on-surface-variant">Paste this before the closing body tag:</p>
-              <pre className="mt-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 overflow-x-auto oracle-scroll text-[0.9rem] leading-relaxed font-mono text-on-surface">{`<script
+              <pre className="mt-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 whitespace-pre-wrap break-all text-[0.9rem] leading-relaxed font-mono text-on-surface">{`<script
   src="https://oracle-ai-demo.vercel.app/embed.js"
   data-primary-color="#1E473B"
   data-position="bottom-right"
